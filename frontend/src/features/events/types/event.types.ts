@@ -40,6 +40,8 @@ export interface EventSummary {
    * Pulga oid maydonlar faqat moliya ruxsati (`finance:read`) bor foydalanuvchiga
    * keladi — admin va zavzalda ular umuman bo'lmaydi.
    */
+  packageAmount?: string;
+  extrasAmount?: string;
   totalAmount?: string;
   paidAmount?: string;
   debt?: string;
@@ -47,6 +49,21 @@ export interface EventSummary {
   hall: { id: string; name: string };
   /** Nomi bron paytidagi holatda saqlanadi; paket o'chirilgan bo'lsa `id` — null. */
   menuPackage: { id: string | null; name: string } | null;
+}
+
+/** Bronga biriktirilgan qo'shimcha xizmat (narx — so'm satri). */
+export interface EventExtra {
+  id: string;
+  extraOptionId: string | null;
+  name: string;
+  price: string;
+  sortOrder: number;
+}
+
+export interface EventExtraPayload {
+  extraOptionId?: string | null;
+  name: string;
+  price: string;
 }
 
 export interface Payment {
@@ -65,6 +82,8 @@ export interface EventDetail extends EventSummary {
   refundedAmount?: string;
   note: string | null;
   cancelReason: string | null;
+  /** Pul ko'rinmasa — massiv ham kelmaydi. */
+  extras?: EventExtra[];
   payments?: Payment[];
   createdAt: string;
   updatedAt: string;
@@ -85,6 +104,8 @@ export interface EventPayload {
   firstDish?: string | null;
   secondDish?: string | null;
   note: string | null;
+  /** Faqat moliya ruxsati borlar yuboradi — aks holda server eski qatorlarni saqlaydi. */
+  extras?: EventExtraPayload[];
 }
 
 export interface PaymentPayload {

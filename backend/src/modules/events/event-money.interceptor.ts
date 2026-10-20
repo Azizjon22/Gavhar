@@ -9,6 +9,9 @@ export const canSeeMoney = (user: AuthUser): boolean =>
   user.roleKey === SYSTEM_ROLES.SUPER_ADMIN || user.permissions.includes('finance:read');
 
 const MONEY_FIELDS = [
+  'packageAmount',
+  'extrasAmount',
+  'extras',
   'totalAmount',
   'paidAmount',
   'debt',

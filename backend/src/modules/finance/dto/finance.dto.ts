@@ -56,6 +56,17 @@ export class ListExpensesQueryDto extends PaginationQueryDto {
   eventId?: string;
 }
 
+export const WEDDING_SCOPES = ['past', 'upcoming'] as const;
+export type WeddingScope = (typeof WEDDING_SCOPES)[number];
+
+/** To‘ylar arxivi: o‘tgan yoki kelajakdagi bronlar (bekor qilinganlar yo‘q). */
+export class ListWeddingsQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({ enum: WEDDING_SCOPES, default: 'past' })
+  @IsOptional()
+  @IsIn(WEDDING_SCOPES)
+  scope: WeddingScope = 'past';
+}
+
 export class CreateExpenseDto {
   @ApiProperty()
   @IsUUID()

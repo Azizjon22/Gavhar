@@ -442,6 +442,27 @@ export function EventDetailPage() {
                   label={t('events.summary.package')}
                   amount={event.menuPackage?.name ?? '—'}
                 />
+                <AmountRow
+                  label={t('events.summary.packageAmount')}
+                  amount={money(event.packageAmount)}
+                />
+                {(event.extras?.length ?? 0) > 0 && (
+                  <>
+                    <AmountRow
+                      label={t('events.summary.extras')}
+                      amount={money(event.extrasAmount)}
+                    />
+                    {event.extras?.map((line) => (
+                      <div
+                        key={line.id}
+                        className="flex justify-between gap-4 pl-2 text-xs text-muted-foreground"
+                      >
+                        <dt className="min-w-0 truncate">{line.name}</dt>
+                        <dd className="tabular whitespace-nowrap">{formatAmount(line.price)}</dd>
+                      </div>
+                    ))}
+                  </>
+                )}
                 <div className="my-1 h-px bg-border" />
                 <div className="flex items-baseline justify-between gap-3">
                   <dt className="font-semibold">{t('events.summary.total')}</dt>

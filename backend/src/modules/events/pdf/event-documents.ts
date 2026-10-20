@@ -135,12 +135,18 @@ const base = (content: Content[], title: string): TDocumentDefinitions => ({
 export function buildContract(event: EventDetail): TDocumentDefinitions {
   const title = `Shartnoma № ${event.number}`;
   const debt = event.totalAmount.sub(event.paidAmount);
+  const extrasAmount = event.extras.reduce(
+    (total, line) => total.add(line.price),
+    new Prisma.Decimal(0),
+  );
 
   const priceRows: TableCell[][] = [
     amountRow(
       event.menuPackageName ? `Menyu paketi: ${event.menuPackageName}` : 'Paket narxi',
-      sum(event.totalAmount),
+      sum(event.packageAmount),
     ),
+    ...event.extras.map((line) => amountRow(line.name, sum(line.price))),
+    ...(event.extras.length > 0 ? [amountRow('Qo‘shimcha xizmatlar', sum(extrasAmount))] : []),
     amountRow('Jami', sum(event.totalAmount), true),
     amountRow('To‘langan', sum(event.paidAmount)),
     amountRow('Qoldiq', sum(debt.isNegative() ? debt.mul(0) : debt), true),

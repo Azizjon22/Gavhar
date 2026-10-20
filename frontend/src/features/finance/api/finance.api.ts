@@ -4,6 +4,7 @@ import type {
   Expense,
   ExpenseCategory,
   ExpensePayload,
+  FinanceEvent,
   FinanceSummary,
 } from '../types/finance.types';
 
@@ -20,8 +21,18 @@ export interface ExpenseListParams {
   limit: number;
 }
 
+export type WeddingScope = 'past' | 'upcoming';
+
+export interface WeddingListParams {
+  scope: WeddingScope;
+  page: number;
+  limit: number;
+}
+
 export const financeApi = {
   summary: (params: SummaryParams) => http.get<FinanceSummary>('/finance/summary', { params }),
+
+  weddings: (params: WeddingListParams) => http.list<FinanceEvent>('/finance/weddings', params),
 
   expenses: (params: ExpenseListParams) => http.list<Expense>('/finance/expenses', params),
   createExpense: (body: ExpensePayload & { eventId?: string }) =>
@@ -44,6 +55,7 @@ export const financeApi = {
 export const financeKeys = {
   all: ['finance'] as const,
   summary: (params: SummaryParams) => ['finance', 'summary', params] as const,
+  weddings: (params: WeddingListParams) => ['finance', 'weddings', params] as const,
   expenses: (params: ExpenseListParams) => ['finance', 'expenses', params] as const,
   categories: ['finance', 'categories'] as const,
   event: (eventId: string) => ['finance', 'event', eventId] as const,

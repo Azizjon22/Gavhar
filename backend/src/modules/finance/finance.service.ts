@@ -22,6 +22,7 @@ import {
   CreateExpenseDto,
   ExpenseCategoryDto,
   ListExpensesQueryDto,
+  ListWeddingsQueryDto,
   SummaryQueryDto,
   UpdateExpenseDto,
 } from './dto/finance.dto';
@@ -33,6 +34,24 @@ const MAX_DAILY_SPAN = 62;
 const MAX_SPAN = 366;
 /** Javobda qaytariladigan tadbirlar ro'yxati chegarasi (jami summalar to'liq hisoblanadi). */
 const EVENTS_PREVIEW = 100;
+/** Kelajakdagi to'ylar kartasida ko'rsatiladigan bronlar. */
+const UPCOMING_PREVIEW = 20;
+
+const EVENT_LIST_SELECT = {
+  id: true,
+  number: true,
+  title: true,
+  type: true,
+  status: true,
+  startAt: true,
+  guestCount: true,
+  totalAmount: true,
+  paidAmount: true,
+  client: { select: { fullName: true } },
+  hall: { select: { name: true } },
+} satisfies Prisma.EventSelect;
+
+type EventListRow = Prisma.EventGetPayload<{ select: typeof EVENT_LIST_SELECT }>;
 
 const EXPENSE_INCLUDE = {
   category: true,
@@ -126,72 +145,72 @@ export class FinanceService {
     const lastDay = query.to > today ? today : query.to;
     const hasPast = query.from <= today;
 
-    const [held, cancelled, expenses, upcoming, pendingLists, pendingSum] = await Promise.all([
-      hasPast
-        ? this.prisma.event.findMany({
-            where: {
-              deletedAt: null,
-              status: { not: EventStatus.CANCELLED },
-              startAt: { gte: start, lt: end },
-            },
-            orderBy: { startAt: 'desc' },
-            select: {
-              id: true,
-              number: true,
-              title: true,
-              type: true,
-              status: true,
-              startAt: true,
-              guestCount: true,
-              totalAmount: true,
-              paidAmount: true,
-              client: { select: { fullName: true } },
-              hall: { select: { name: true } },
-            },
-          })
-        : [],
-      hasPast
-        ? this.prisma.event.findMany({
-            where: {
-              deletedAt: null,
-              status: EventStatus.CANCELLED,
-              paidAmount: { gt: 0 },
-              startAt: { gte: start, lt: end },
-            },
-            select: { startAt: true, paidAmount: true },
-          })
-        : [],
-      hasPast
-        ? this.prisma.expense.findMany({
-            where: {
-              deletedAt: null,
-              spentOn: { gte: toDbDate(query.from), lte: toDbDate(lastDay) },
-            },
-            select: {
-              amount: true,
-              spentOn: true,
-              eventId: true,
-              category: { select: { id: true, name: true } },
-            },
-          })
-        : [],
-      this.prisma.event.aggregate({
-        where: {
-          deletedAt: null,
-          status: { not: EventStatus.CANCELLED },
-          startAt: { gte: tomorrow },
-        },
-        _count: true,
-        _sum: { totalAmount: true, paidAmount: true },
-      }),
-      this.prisma.shoppingList.count({
-        where: { deletedAt: null, status: ShoppingListStatus.PURCHASED },
-      }),
-      this.prisma.shoppingItem.aggregate({
-        where: { skipped: false, list: { deletedAt: null, status: ShoppingListStatus.PURCHASED } },
-        _sum: { price: true },
-      }),
-    ]);
+    const upcomingWhere = {
+      deletedAt: null,
+      status: { not: EventStatus.CANCELLED },
+      startAt: { gte: tomorrow },
+    } satisfies Prisma.EventWhereInput;
+
+    const [held, cancelled, expenses, upcoming, upcomingEvents, pendingLists, pendingSum] =
+      await Promise.all([
+        hasPast
+          ? this.prisma.event.findMany({
+              where: {
+                deletedAt: null,
+                status: { not: EventStatus.CANCELLED },
+                startAt: { gte: start, lt: end },
+              },
+              orderBy: { startAt: 'desc' },
+              select: EVENT_LIST_SELECT,
+            })
+          : [],
+        hasPast
+          ? this.prisma.event.findMany({
+              where: {
+                deletedAt: null,
+                status: EventStatus.CANCELLED,
+                paidAmount: { gt: 0 },
+                startAt: { gte: start, lt: end },
+              },
+              select: { startAt: true, paidAmount: true },
+            })
+          : [],
+        hasPast
+          ? this.prisma.expense.findMany({
+              where: {
+                deletedAt: null,
+                spentOn: { gte: toDbDate(query.from), lte: toDbDate(lastDay) },
+              },
+              select: {
+                amount: true,
+                spentOn: true,
+                eventId: true,
+                category: { select: { id: true, name: true } },
+              },
+            })
+          : [],
+        this.prisma.event.aggregate({
+          where: upcomingWhere,
+          _count: true,
+          _sum: { totalAmount: true, paidAmount: true },
+        }),
+        this.prisma.event.findMany({
+          where: upcomingWhere,
+          orderBy: { startAt: 'asc' },
+          take: UPCOMING_PREVIEW,
+          select: EVENT_LIST_SELECT,
+        }),
+        this.prisma.shoppingList.count({
+          where: { deletedAt: null, status: ShoppingListStatus.PURCHASED },
+        }),
+        this.prisma.shoppingItem.aggregate({
+          where: {
+            skipped: false,
+            list: { deletedAt: null, status: ShoppingListStatus.PURCHASED },
+          },
+          _sum: { price: true },
+        }),
+      ]);
 
     const heldIncome: DatedAmount[] = held.map((event) => ({
       day: localDate(event.startAt, this.timeZone),
@@ -252,6 +271,7 @@ export class FinanceService {
         count: upcoming._count,
         total: moneyString(upcoming._sum.totalAmount ?? ZERO),
         paid: moneyString(upcoming._sum.paidAmount ?? ZERO),
+        events: upcomingEvents.map((event) => this.toFinanceEvent(event)),
       },
       /** Sotib olingan, lekin hali tasdiqlanmagan bozorlik — foydadan ayirilmagan. */
       pendingShopping: { count: pendingLists, total: moneyString(pendingSum._sum.price ?? ZERO) },
@@ -259,28 +279,77 @@ export class FinanceService {
       expensesByCategory: [...byCategory.values()]
         .sort((a, b) => b.amount.cmp(a.amount))
         .map((entry) => ({ id: entry.id, name: entry.name, amount: moneyString(entry.amount) })),
-      events: held.slice(0, EVENTS_PREVIEW).map((event) => {
-        const rest = event.totalAmount.sub(event.paidAmount);
-        const spentOnEvent = spentByEvent.get(event.id) ?? ZERO;
-        return {
-          id: event.id,
-          number: event.number,
-          title: event.title,
-          type: event.type,
-          status: event.status,
-          startAt: event.startAt,
-          guestCount: event.guestCount,
-          clientName: event.client.fullName,
-          hallName: event.hall.name,
-          totalAmount: moneyString(event.totalAmount),
-          paidAmount: moneyString(event.paidAmount),
-          debt: moneyString(rest.gt(ZERO) ? rest : ZERO),
-          /** Shu to'yga qilingan xarajatlar va sof foyda (olingan − xarajat). */
-          expenses: moneyString(spentOnEvent),
-          netProfit: moneyString(event.paidAmount.sub(spentOnEvent)),
-        };
-      }),
+      events: held
+        .slice(0, EVENTS_PREVIEW)
+        .map((event) => this.toFinanceEvent(event, spentByEvent.get(event.id) ?? ZERO)),
     };
+  }
+
+  /**
+   * To'ylar arxivi: o'tgan yoki kelajakdagi bronlar. Har birini ochib ko'rish uchun.
+   * Xarajat / sof foyda — to'yning barcha xarajatlari bo'yicha (davrdan mustaqil).
+   */
+  async listWeddings(query: ListWeddingsQueryDto) {
+    const tomorrow = startOfLocalDay(
+      addDays(localDate(new Date(), this.timeZone), 1),
+      this.timeZone,
+    );
+    const where: Prisma.EventWhereInput = {
+      deletedAt: null,
+      status: { not: EventStatus.CANCELLED },
+      startAt: query.scope === 'upcoming' ? { gte: tomorrow } : { lt: tomorrow },
+    };
+    const [total, rows] = await this.prisma.$transaction([
+      this.prisma.event.count({ where }),
+      this.prisma.event.findMany({
+        where,
+        orderBy: { startAt: query.scope === 'upcoming' ? 'asc' : 'desc' },
+        skip: query.skip,
+        take: query.take,
+        select: EVENT_LIST_SELECT,
+      }),
+    ]);
+    const spentByEvent = await this.expensesByEventIds(rows.map((row) => row.id));
+    return Paginated.of(
+      rows.map((event) => this.toFinanceEvent(event, spentByEvent.get(event.id) ?? ZERO)),
+      total,
+      query,
+    );
+  }
+
+  private toFinanceEvent(event: EventListRow, spentOnEvent: Prisma.Decimal = ZERO) {
+    const rest = event.totalAmount.sub(event.paidAmount);
+    return {
+      id: event.id,
+      number: event.number,
+      title: event.title,
+      type: event.type,
+      status: event.status,
+      startAt: event.startAt,
+      guestCount: event.guestCount,
+      clientName: event.client.fullName,
+      hallName: event.hall.name,
+      totalAmount: moneyString(event.totalAmount),
+      paidAmount: moneyString(event.paidAmount),
+      debt: moneyString(rest.gt(ZERO) ? rest : ZERO),
+      expenses: moneyString(spentOnEvent),
+      netProfit: moneyString(event.paidAmount.sub(spentOnEvent)),
+    };
+  }
+
+  private async expensesByEventIds(eventIds: string[]) {
+    const spentByEvent = new Map<string, Prisma.Decimal>();
+    if (eventIds.length === 0) return spentByEvent;
+    const rows = await this.prisma.expense.groupBy({
+      by: ['eventId'],
+      where: { deletedAt: null, eventId: { in: eventIds } },
+      _sum: { amount: true },
+    });
+    for (const row of rows) {
+      if (!row.eventId) continue;
+      spentByEvent.set(row.eventId, row._sum.amount ?? ZERO);
+    }
+    return spentByEvent;
   }
 
   /**

@@ -38,7 +38,9 @@
     },
     "currency": "so‘m",
     "all": "Hammasi",
-    "back": "Orqaga"
+    "back": "Orqaga",
+    "add": "Qo‘shish",
+    "remove": "Olib tashlash"
   },
   "theme": {
     "label": "Mavzu",
@@ -68,6 +70,7 @@
     "groupMain": "Asosiy",
     "work": "Operatsiyalar",
     "clients": "Mijozlar",
+    "extraOptions": "Qo‘shimcha opsiyalar",
     "events": "Bronlar",
     "menu": "Menyu",
     "gallery": "Galereya",
@@ -660,7 +663,9 @@
       "HALL_HAS_EVENTS": "Bu zalda yopilmagan bronlar bor. Avval ularni yakunlang yoki bekor qiling.",
       "CLIENT_HAS_EVENTS": "Bu mijozning yopilmagan bronlari bor. Avval ularni yakunlang yoki bekor qiling.",
       "GUEST_COUNT_EXCEEDS_CAPACITY": "Mehmonlar soni zal sig‘imidan ({{capacity}}) oshib ketdi.",
-      "TOTAL_BELOW_PAID": "Bu paket narxi allaqachon to‘langan summadan kam — avval ortiqcha pulni qaytaring.",
+      "TOTAL_BELOW_PAID": "Yangi jami allaqachon to‘langan summadan kam — avval ortiqcha pulni qaytaring.",
+      "EXTRA_OPTION_NOT_FOUND": "Qo‘shimcha opsiya topilmadi.",
+      "EXTRA_OPTION_NAME_TAKEN": "Bu nomdagi opsiya allaqachon bor.",
       "INVALID_TIME_RANGE": "Tadbir vaqti noto‘g‘ri: tugashi boshlanishdan keyin va 48 soatdan oshmasin.",
       "INVALID_DATE_RANGE": "Sana oralig‘i noto‘g‘ri.",
       "PAYMENT_NOT_FOUND": "To‘lov topilmadi.",
@@ -777,6 +782,35 @@
       "title": "Nimadir noto‘g‘ri ketdi",
       "text": "Sahifani yuklashda kutilmagan xato yuz berdi. Sahifani yangilab ko‘ring.",
       "reload": "Sahifani yangilash"
+    }
+  },
+  "extraOptions": {
+    "title": "Qo‘shimcha opsiyalar",
+    "description": "Fotograf, Wedding Studio, kortej va boshqa xizmatlar katalogi. Bron formasida tanlanadi, narx bronda yoziladi.",
+    "new": "Yangi opsiya",
+    "actionsLabel": "{{name}} uchun amallar",
+    "noDefaultPrice": "Standart narx yo‘q",
+    "empty": {
+      "title": "Hali opsiyalar yo‘q",
+      "text": "Birinchi opsiyani qo‘shing — keyin bronlarda tanlash mumkin."
+    },
+    "form": {
+      "createTitle": "Yangi opsiya",
+      "editTitle": "Opsiyani tahrirlash",
+      "description": "Nom katalogda ko‘rinadi. Standart narx bron formasida oldindan to‘ldiriladi.",
+      "name": "Nomi",
+      "namePlaceholder": "Masalan: Fotograf",
+      "nameRequired": "Nom kamida 2 belgidan iborat bo‘lsin",
+      "defaultPrice": "Standart narx"
+    },
+    "confirm": {
+      "deleteTitle": "Opsiyani o‘chirish",
+      "deleteText": "«{{name}}» katalogdan olib tashlanadi. Avvalgi bronlardagi qatorlar saqlanadi."
+    },
+    "toast": {
+      "created": "Opsiya qo‘shildi",
+      "updated": "Opsiya yangilandi",
+      "deleted": "Opsiya o‘chirildi"
     }
   },
   "clients": {
@@ -928,15 +962,26 @@
       "notePlaceholder": "Maxsus talablar, bezak, dastur…",
       "submit": "Bronni saqlash",
       "menuPackage": "Menyu paketi",
-      "menuPackageHint": "Narx shu paketdan olinadi. Keyin paket narxi yoki mehmonlar soni o‘zgarsa ham bron narxi o‘zgarmaydi.",
+      "menuPackageHint": "Narx paket stavkasidan hisoblanadi: paket narxi ÷ paket mehmonlari × siz kiritgan mehmonlar. Katalogdagi paket narxi keyin o‘zgarsa ham bron summasi o‘zi o‘zgarmaydi.",
       "tableCapacity": "Stol turi",
       "tableAny": "Ko‘rsatilmagan",
       "firstDish": "1-ovqat",
       "secondDish": "2-ovqat",
       "dishPlaceholder": "Masalan: Osh",
       "dishHint": "1- va 2-ovqatni faqat super admin belgilaydi.",
-      "descriptionByPackage": "To‘y narxi tanlangan menyu paketidan olinadi va bronda qotib qoladi.",
+      "descriptionByPackage": "To‘y narxi paket stavkasiga va mehmonlar soniga qarab hisoblanadi.",
       "menuPackagePlaceholder": "Paketni tanlang"
+    },
+    "extras": {
+      "title": "Qo‘shimcha xizmatlar",
+      "manage": "Boshqarish",
+      "addCatalog": "Yangi opsiya",
+      "addCustom": "Bir martalik qator",
+      "empty": "Katalog bo‘sh — yangi opsiya qo‘shing yoki bir martalik qator yozing.",
+      "price": "Narx",
+      "priceLabel": "{{name}} narxi",
+      "catalogHint": "Katalogga saqlanadi va shu bron uchun ham tanlanadi.",
+      "customHint": "Faqat shu bron uchun. Katalogga tushmaydi."
     },
     "summary": {
       "title": "Hisob-kitob",
@@ -944,9 +989,12 @@
       "paid": "To‘langan",
       "debt": "Qoldiq",
       "package": "Menyu paketi",
+      "packageAmount": "Paket narxi",
+      "extras": "Qo‘shimcha xizmatlar",
       "packageGuests": "Paket",
-      "packageHint": "Narx paketdan olinadi va bronda qotib qoladi.",
-      "fixedHint": "Bron narxi qotib qolgan: faqat boshqa paket tanlansa, o‘sha paket narxi olinadi.",
+      "packageHint": "Jami = (paket narxi ÷ paket mehmonlari) × mehmonlar + qo‘shimcha xizmatlar.",
+      "fixedHint": "Paket yoki mehmonlar soni o‘zgasa — paket summasi qayta hisoblanadi.",
+      "scaledHint": "Paket {{packageGuests}} kishi uchun — {{guests}} mehmonga proporsional.",
       "received": "Olingan",
       "refunded": "Qaytarilgan"
     },
@@ -1281,10 +1329,16 @@
       "count": "Bronlar soni",
       "total": "Shartnoma summasi",
       "paid": "Olingan zaklad",
-      "note": "Bu summalar yuqoridagi hisobga kirmagan. To‘y bo‘lib o‘tgan kuni tushumga qo‘shiladi."
+      "note": "Bu summalar yuqoridagi hisobga kirmagan. To‘y bo‘lib o‘tgan kuni tushumga qo‘shiladi. Qatorni bosib bronni oching."
+    },
+    "archive": {
+      "title": "To‘ylar arxivi",
+      "description": "Barcha o‘tgan va kelajakdagi bronlar. Qatorni bosib oching.",
+      "past": "O‘tgan",
+      "upcoming": "Kelajakdagi"
     },
     "events": {
-      "title": "Bo‘lib o‘tgan to‘ylar",
+      "title": "Shu davrdagi to‘ylar",
       "date": "Sana",
       "event": "Tadbir",
       "total": "Shartnoma",
@@ -1303,6 +1357,10 @@
     "empty": {
       "expensesTitle": "Bu davrda xarajat yo‘q",
       "expensesText": "Ish haqi, kommunal to‘lov, bozorlik kabi xarajatlarni yozib boring — sof foyda shunga qarab hisoblanadi.",
+      "archivePastTitle": "O‘tgan to‘ylar yo‘q",
+      "archivePastText": "Bo‘lib o‘tgan bronlar shu yerda saqlanadi — ochib ko‘rishingiz mumkin.",
+      "archiveUpcomingTitle": "Kelajakdagi bronlar yo‘q",
+      "archiveUpcomingText": "Yangi bron ochilgach, u shu yerda paydo bo‘ladi.",
       "eventsTitle": "Bu davrda o‘tgan to‘y yo‘q",
       "eventsText": "To‘y bo‘lib o‘tgach, u shu yerda va tushumda paydo bo‘ladi."
     },

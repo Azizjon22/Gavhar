@@ -18,6 +18,7 @@ import { AuthModule } from '@/modules/auth/auth.module';
 import { ClientsModule } from '@/modules/clients/clients.module';
 import { DashboardModule } from '@/modules/dashboard/dashboard.module';
 import { EventsModule } from '@/modules/events/events.module';
+import { ExtraOptionsModule } from '@/modules/extra-options/extra-options.module';
 import { FinanceModule } from '@/modules/finance/finance.module';
 import { GalleryModule } from '@/modules/gallery/gallery.module';
 import { HallsModule } from '@/modules/halls/halls.module';
@@ -84,6 +85,7 @@ const REQUEST_ID_PATTERN = /^[a-zA-Z0-9-]{8,64}$/;
     HallsModule,
     ClientsModule,
     EventsModule,
+    ExtraOptionsModule,
     MenuModule,
     GalleryModule,
     FinanceModule,

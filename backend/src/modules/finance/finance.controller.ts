@@ -20,6 +20,7 @@ import {
   CreateExpenseDto,
   ExpenseCategoryDto,
   ListExpensesQueryDto,
+  ListWeddingsQueryDto,
   SummaryQueryDto,
   UpdateExpenseDto,
 } from './dto/finance.dto';
@@ -40,6 +41,16 @@ export class FinanceController {
   })
   summary(@Query() query: SummaryQueryDto) {
     return this.service.summary(query);
+  }
+
+  @Get('weddings')
+  @Permissions('finance:read')
+  @ApiOperation({
+    summary: 'To‘ylar arxivi',
+    description: 'O‘tgan yoki kelajakdagi bronlar ro‘yxati — har birini ochib ko‘rish mumkin.',
+  })
+  listWeddings(@Query() query: ListWeddingsQueryDto) {
+    return this.service.listWeddings(query);
   }
 
   @Get('events/:eventId')

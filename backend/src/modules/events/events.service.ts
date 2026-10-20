@@ -4,7 +4,7 @@ import { Paginated } from '@/common/dto/pagination.dto';
 import { AppException } from '@/common/errors/app.exception';
 import { AuthUser } from '@/common/types/auth-user';
 import { localDate, toDbDate } from '@/common/utils/app-date.util';
-import { Money, ZERO, money, moneyString } from '@/common/utils/money.util';
+import { Money, ZERO, money, moneyString, roundMoney } from '@/common/utils/money.util';
 import { AppConfigService } from '@/config/app-config.service';
 import { PrismaService } from '@/infrastructure/prisma/prisma.service';
 import { AuditService } from '@/modules/audit/audit.service';
@@ -12,6 +12,7 @@ import {
   CalendarQueryDto,
   CreateEventDto,
   CreatePaymentDto,
+  EventExtraLineDto,
   ListEventsDto,
   UpdateEventDto,
 } from './dto/event.dto';
@@ -19,6 +20,7 @@ import {
 const SUMMARY_INCLUDE = {
   client: { select: { id: true, fullName: true, phone: true } },
   hall: { select: { id: true, name: true } },
+  extras: { orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] },
 } satisfies Prisma.EventInclude;
 
 const DETAIL_INCLUDE = {
@@ -47,7 +49,23 @@ const isOverlapViolation = (error: unknown): boolean =>
   error instanceof Error &&
   (error.message.includes(OVERLAP_CONSTRAINT) || error.message.includes('23P01'));
 
+const extrasSum = (extras: { price: Money }[]): Money =>
+  extras.reduce((sum, line) => sum.add(line.price), ZERO);
+
+/** Paket narxi belgilangan mehmonlar soniga — brondagi mehmonlarga proporsional. */
+const packageAmountForGuests = (
+  basePrice: Money,
+  baseGuests: number,
+  guestCount: number,
+): Money => {
+  if (baseGuests <= 0) {
+    throw AppException.badRequest('MENU_PACKAGE_INVALID', 'Paket mehmonlar soni noto‘g‘ri');
+  }
+  return roundMoney(basePrice.mul(guestCount).div(baseGuests));
+};
+
 const summaryView = (event: EventSummary) => {
+  const extrasAmount = extrasSum(event.extras);
   const debt = event.totalAmount.sub(event.paidAmount);
   return {
     id: event.id,
@@ -61,6 +79,8 @@ const summaryView = (event: EventSummary) => {
     tableCapacity: event.tableCapacity,
     firstDish: event.firstDish,
     secondDish: event.secondDish,
+    packageAmount: moneyString(event.packageAmount),
+    extrasAmount: moneyString(extrasAmount),
     totalAmount: moneyString(event.totalAmount),
     paidAmount: moneyString(event.paidAmount),
     debt: moneyString(debt.isNegative() ? ZERO : debt),
@@ -170,8 +190,9 @@ export class EventsService {
   // ── Yaratish va tahrirlash ───────────────────────────────────────────────
 
   /**
-   * Narx tanlangan menyu paketidan olinadi va bronda qotib qoladi: keyin paket narxi
-   * yoki mehmonlar soni o'zgarsa ham bron summasi o'zgarmaydi.
+   * Paket narxi proporsional: (paket.narxi / paket.mehmonlari) × bron.mehmonlari.
+   * Katalogdagi paket narxi keyin o'zgarsa ham, bron summasi o'zi o'zgarmaydi —
+   * faqat paket yoki mehmonlar soni o'zgaganda qayta hisoblanadi.
    */
   async create(dto: CreateEventDto) {
     this.assertTimeRange(dto.startAt, dto.endAt);
@@ -180,6 +201,13 @@ export class EventsService {
     await this.assertHallBookable(dto.hallId, dto.guestCount);
     const menuPackage = await this.loadMenuPackage(dto.menuPackageId);
     await this.assertHallFree(dto.hallId, dto.startAt, dto.endAt);
+    const extras = await this.normalizeExtras(dto.extras);
+    const packageAmount = packageAmountForGuests(
+      menuPackage.price,
+      menuPackage.guestCount,
+      dto.guestCount,
+    );
+    const totalAmount = packageAmount.add(extrasSum(extras));
 
     const event = await this.guardOverlap(() =>
       this.prisma.$transaction(async (tx) => {
@@ -197,9 +225,15 @@ export class EventsService {
             tableCapacity: dto.tableCapacity ?? null,
             firstDish: dto.firstDish || null,
             secondDish: dto.secondDish || null,
-            totalAmount: menuPackage.price,
+            packageAmount,
+            totalAmount,
             note: dto.note || null,
           },
+          include: DETAIL_INCLUDE,
+        });
+        await this.replaceExtras(tx, created.id, extras);
+        const withExtras = await tx.event.findUniqueOrThrow({
+          where: { id: created.id },
           include: DETAIL_INCLUDE,
         });
         await this.audit.log(
@@ -207,11 +241,11 @@ export class EventsService {
             action: 'event.create',
             resource: 'event',
             resourceId: created.id,
-            after: auditFields(created),
+            after: auditFields(withExtras),
           },
           tx,
         );
-        return created;
+        return withExtras;
       }),
     );
     return this.detailView(event);
@@ -245,32 +279,48 @@ export class EventsService {
       await this.assertCapacity(hallId, guestCount);
     }
 
-    // Faqat boshqa paketga o'tilganda narx o'sha paketdan qayta olinadi; mehmonlar
-    // soni o'zgarishi narxga ta'sir qilmaydi. Olingan pul yangi narxdan oshmasligi kerak.
-    let repriced: { menuPackageId: string; menuPackageName: string; totalAmount: Money } | null =
-      null;
-    if (dto.menuPackageId !== undefined && dto.menuPackageId !== before.menuPackageId) {
+    // Paket yoki mehmonlar soni o'zgasa — paket summasi qayta hisoblanadi.
+    let packageAmount = before.packageAmount;
+    let packageFields: { menuPackageId: string; menuPackageName: string } | null = null;
+    const packageChanged =
+      dto.menuPackageId !== undefined && dto.menuPackageId !== before.menuPackageId;
+    const guestsChanged = guestCount !== before.guestCount;
+    if (packageChanged) {
       const selected = await this.loadMenuPackage(dto.menuPackageId);
-      if (selected.price.lt(before.paidAmount)) {
-        throw AppException.conflict(
-          'TOTAL_BELOW_PAID',
-          "Bu paket narxi allaqachon to'langan summadan kam — avval ortiqcha pulni qaytaring",
-          {
-            paidAmount: moneyString(before.paidAmount),
-            totalAmount: moneyString(selected.price),
-          },
-        );
-      }
-      repriced = {
+      packageAmount = packageAmountForGuests(selected.price, selected.guestCount, guestCount);
+      packageFields = {
         menuPackageId: selected.id,
         menuPackageName: selected.name,
-        totalAmount: selected.price,
       };
+    } else if (guestsChanged) {
+      packageAmount = packageAmountForGuests(before.packageAmount, before.guestCount, guestCount);
+    }
+
+    const extras =
+      dto.extras !== undefined
+        ? await this.normalizeExtras(dto.extras)
+        : before.extras.map((line, index) => ({
+            extraOptionId: line.extraOptionId,
+            name: line.name,
+            price: line.price,
+            sortOrder: index,
+          }));
+    const totalAmount = packageAmount.add(extrasSum(extras));
+    if (totalAmount.lt(before.paidAmount)) {
+      throw AppException.conflict(
+        'TOTAL_BELOW_PAID',
+        "Yangi jami allaqachon to'langan summadan kam — avval ortiqcha pulni qaytaring",
+        {
+          paidAmount: moneyString(before.paidAmount),
+          totalAmount: moneyString(totalAmount),
+        },
+      );
     }
     if (scheduleChanged) await this.assertHallFree(hallId, startAt, endAt, id);
 
     const event = await this.guardOverlap(() =>
       this.prisma.$transaction(async (tx) => {
+        if (dto.extras !== undefined) await this.replaceExtras(tx, id, extras);
         const updated = await tx.event.update({
           where: { id },
           data: {
@@ -281,7 +331,9 @@ export class EventsService {
             ...(dto.tableCapacity !== undefined && { tableCapacity: dto.tableCapacity }),
             ...(dto.firstDish !== undefined && { firstDish: dto.firstDish || null }),
             ...(dto.secondDish !== undefined && { secondDish: dto.secondDish || null }),
-            ...repriced,
+            ...(packageFields && packageFields),
+            packageAmount,
+            totalAmount,
             hallId,
             startAt,
             endAt,
@@ -657,7 +709,7 @@ export class EventsService {
     }
     const menuPackage = await this.prisma.menuPackage.findFirst({
       where: { id, deletedAt: null, isActive: true },
-      select: { id: true, name: true, price: true },
+      select: { id: true, name: true, price: true, guestCount: true },
     });
     if (!menuPackage) {
       throw AppException.badRequest(
@@ -755,6 +807,13 @@ export class EventsService {
       refundedAmount: moneyString(sumOf(PaymentKind.REFUND)),
       note: event.note,
       cancelReason: event.cancelReason,
+      extras: event.extras.map((line) => ({
+        id: line.id,
+        extraOptionId: line.extraOptionId,
+        name: line.name,
+        price: moneyString(line.price),
+        sortOrder: line.sortOrder,
+      })),
       payments: event.payments.map((payment) => ({
         id: payment.id,
         kind: payment.kind,
@@ -766,5 +825,48 @@ export class EventsService {
       createdAt: event.createdAt,
       updatedAt: event.updatedAt,
     };
+  }
+
+  /** Katalogdagi id'lar tekshiriladi; nom va narx bron uchun qotib qoladi. */
+  private async normalizeExtras(
+    lines: EventExtraLineDto[] | undefined,
+  ): Promise<{ extraOptionId: string | null; name: string; price: Money; sortOrder: number }[]> {
+    if (!lines?.length) return [];
+    const optionIds = [
+      ...new Set(lines.map((line) => line.extraOptionId).filter((id): id is string => Boolean(id))),
+    ];
+    if (optionIds.length > 0) {
+      const found = await this.prisma.extraOption.findMany({
+        where: { id: { in: optionIds }, deletedAt: null },
+        select: { id: true },
+      });
+      if (found.length !== optionIds.length) {
+        throw AppException.badRequest('EXTRA_OPTION_NOT_FOUND', 'Qo‘shimcha opsiya topilmadi');
+      }
+    }
+    return lines.map((line, index) => ({
+      extraOptionId: line.extraOptionId || null,
+      name: line.name.trim(),
+      price: money(line.price),
+      sortOrder: index,
+    }));
+  }
+
+  private async replaceExtras(
+    tx: Tx,
+    eventId: string,
+    lines: { extraOptionId: string | null; name: string; price: Money; sortOrder: number }[],
+  ): Promise<void> {
+    await tx.eventExtra.deleteMany({ where: { eventId } });
+    if (lines.length === 0) return;
+    await tx.eventExtra.createMany({
+      data: lines.map((line) => ({
+        eventId,
+        extraOptionId: line.extraOptionId,
+        name: line.name,
+        price: line.price,
+        sortOrder: line.sortOrder,
+      })),
+    });
   }
 }

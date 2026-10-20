@@ -8,6 +8,7 @@ export const ROUTES = {
   profile: '/profile',
   events: '/events',
   clients: '/clients',
+  extraOptions: '/extra-options',
   halls: '/halls',
   menu: '/menu',
   gallery: '/gallery',

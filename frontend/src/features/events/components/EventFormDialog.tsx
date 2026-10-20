@@ -1,12 +1,16 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CircleAlert, UserRoundPlus } from 'lucide-react';
+import { CircleAlert, Plus, UserRoundPlus } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { z } from 'zod';
+import { ROUTES } from '@/app/router/paths';
+import { MoneyInput } from '@/components/shared/MoneyInput';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
   DialogContent,
@@ -24,6 +28,7 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
   Select,
   SelectContent,
@@ -34,16 +39,25 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { ClientFormDialog } from '@/features/clients/components/ClientFormDialog';
+import { extraOptionKeys, extraOptionsApi } from '@/features/extra-options/api/extra-options.api';
 import { hallKeys, hallsApi } from '@/features/halls/api/halls.api';
 import { menuApi, menuKeys } from '@/features/menu/api/menu.api';
 import { usePermissions } from '@/hooks/use-permissions';
 import { toApiError } from '@/lib/api-error';
 import { errorMessage } from '@/lib/error-message';
 import { formatDateTime, formatTime, inAppZone, zonedIso } from '@/lib/format';
-import { formatAmount } from '@/lib/money';
+import { amountToInput, formatAmount, toSum } from '@/lib/money';
 import { eventKeys, eventsApi } from '../api/events.api';
+import { bookingTotal, packageAmountForGuests } from '../lib/event-totals';
 import { EVENT_TYPES, type EventDetail, TABLE_CAPACITIES } from '../types/event.types';
 import { ClientCombobox, type ClientOption } from './ClientCombobox';
+
+interface ExtraDraft {
+  key: string;
+  extraOptionId: string | null;
+  name: string;
+  price: string;
+}
 
 /** Radix Select bo'sh qiymatni qabul qilmaydi — "stol turi ko'rsatilmagan" uchun belgi. */
 const NO_TABLE = 'none';
@@ -116,6 +130,9 @@ export function EventFormDialog({ open, onOpenChange, event, defaultDate, onSave
   const [client, setClient] = useState<ClientOption | null>(null);
   const [clientDialogOpen, setClientDialogOpen] = useState(false);
   const [busy, setBusy] = useState<BusyInfo | null>(null);
+  const [extras, setExtras] = useState<ExtraDraft[]>([]);
+  const [newOptionOpen, setNewOptionOpen] = useState(false);
+  const [customOpen, setCustomOpen] = useState(false);
 
   const form = useForm<Values>({
     resolver: zodResolver(schema),
@@ -126,6 +143,16 @@ export function EventFormDialog({ open, onOpenChange, event, defaultDate, onSave
     if (!open) return;
     setBusy(null);
     setClient(event?.client ?? null);
+    setExtras(
+      (event?.extras ?? []).map((line, index) => ({
+        key: line.id ?? `extra-${index}`,
+        extraOptionId: line.extraOptionId,
+        name: line.name,
+        price: amountToInput(line.price),
+      })),
+    );
+    setNewOptionOpen(false);
+    setCustomOpen(false);
     form.reset(
       event
         ? {
@@ -161,6 +188,11 @@ export function EventFormDialog({ open, onOpenChange, event, defaultDate, onSave
     queryFn: menuApi.packages,
     enabled: open && can('menu:read'),
   });
+  const catalogQuery = useQuery({
+    queryKey: extraOptionKeys.list,
+    queryFn: extraOptionsApi.list,
+    enabled: open && showMoney,
+  });
 
   // Faol paketlar; bronga avval biriktirilgan paket faol bo'lmasa ham ro'yxatda qoladi
   // (uni qayta tanlash narxni o'zgartirmaydi — bron narxi qotib qolgan).
@@ -180,9 +212,41 @@ export function EventFormDialog({ open, onOpenChange, event, defaultDate, onSave
   const overCapacity = selectedHall !== undefined && guestCount > selectedHall.capacity;
   const endsNextDay = values.endTime !== '' && values.endTime < values.startTime;
   const selectedPackage = packageOptions.find((pkg) => pkg.id === values.menuPackageId);
-  // Paket o'zgarmagan bo'lsa — bronda qotib qolgan narx; boshqasi tanlansa — o'sha paket narxi.
+  // Yangi paket / yaratish: katalog narxidan; tahrirda paket o'zgarmasa — brondagi qotgan stavkadan.
   const packageChanged = !isEdit || values.menuPackageId !== event.menuPackage?.id;
-  const price = packageChanged ? (selectedPackage?.price ?? null) : (event.totalAmount ?? null);
+  const packagePrice = packageChanged
+    ? packageAmountForGuests(selectedPackage?.price, selectedPackage?.guestCount, guestCount)
+    : packageAmountForGuests(event.packageAmount, event.guestCount, guestCount);
+  const extrasAmount = String(extras.reduce((sum, line) => sum + toSum(line.price), 0));
+  const totalPrice = packagePrice
+    ? bookingTotal(
+        packagePrice,
+        extras.map((line) => line.price),
+      )
+    : null;
+  const catalog = catalogQuery.data ?? [];
+  const canManageCatalog = can('events:update');
+
+  const toggleCatalogOption = (optionId: string, checked: boolean) => {
+    const option = catalog.find((item) => item.id === optionId);
+    if (!option) return;
+    if (!checked) {
+      setExtras((prev) => prev.filter((line) => line.extraOptionId !== optionId));
+      return;
+    }
+    setExtras((prev) => {
+      if (prev.some((line) => line.extraOptionId === optionId)) return prev;
+      return [
+        ...prev,
+        {
+          key: `opt-${optionId}`,
+          extraOptionId: option.id,
+          name: option.name,
+          price: option.defaultPrice ? amountToInput(option.defaultPrice) : '',
+        },
+      ];
+    });
+  };
 
   const mutation = useMutation({
     mutationFn: (data: Values) => {
@@ -206,6 +270,14 @@ export function EventFormDialog({ open, onOpenChange, event, defaultDate, onSave
           secondDish: data.secondDish || null,
         }),
         note: data.note || null,
+        // Pul ko'rinmasa opsiyalarni yubormaymiz — serverdagi qatorlar saqlanadi.
+        ...(showMoney && {
+          extras: extras.map((line) => ({
+            extraOptionId: line.extraOptionId,
+            name: line.name,
+            price: line.price || '0',
+          })),
+        }),
       };
       return event ? eventsApi.update(event.id, payload) : eventsApi.create(payload);
     },
@@ -521,6 +593,114 @@ export function EventFormDialog({ open, onOpenChange, event, defaultDate, onSave
                   <p className="-mt-3 text-xs text-muted-foreground">{t('events.form.dishHint')}</p>
                 )}
 
+                {showMoney && (
+                  <div className="grid gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm font-medium">{t('events.extras.title')}</p>
+                      <div className="flex flex-wrap gap-2">
+                        {canManageCatalog && (
+                          <Button type="button" variant="outline" size="sm" asChild>
+                            <Link to={ROUTES.extraOptions}>{t('events.extras.manage')}</Link>
+                          </Button>
+                        )}
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setCustomOpen(true)}
+                        >
+                          <Plus />
+                          {t('events.extras.addCustom')}
+                        </Button>
+                        {canManageCatalog && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setNewOptionOpen(true)}
+                          >
+                            <Plus />
+                            {t('events.extras.addCatalog')}
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                    {catalog.length === 0 && extras.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">{t('events.extras.empty')}</p>
+                    ) : (
+                      <ul className="grid gap-2.5">
+                        {catalog.map((option) => {
+                          const selected = extras.find((line) => line.extraOptionId === option.id);
+                          return (
+                            <li
+                              key={option.id}
+                              className="grid gap-2 rounded-xl border px-3 py-2.5 sm:grid-cols-[1fr_140px] sm:items-center"
+                            >
+                              <label className="flex min-w-0 items-center gap-2.5 text-sm">
+                                <Checkbox
+                                  checked={Boolean(selected)}
+                                  onCheckedChange={(value) =>
+                                    toggleCatalogOption(option.id, value === true)
+                                  }
+                                />
+                                <span className="truncate font-medium">{option.name}</span>
+                              </label>
+                              {selected && (
+                                <MoneyInput
+                                  value={selected.price}
+                                  onChange={(price) =>
+                                    setExtras((prev) =>
+                                      prev.map((line) =>
+                                        line.key === selected.key ? { ...line, price } : line,
+                                      ),
+                                    )
+                                  }
+                                  aria-label={t('events.extras.priceLabel', { name: option.name })}
+                                />
+                              )}
+                            </li>
+                          );
+                        })}
+                        {extras
+                          .filter(
+                            (line) =>
+                              !line.extraOptionId ||
+                              !catalog.some((option) => option.id === line.extraOptionId),
+                          )
+                          .map((line) => (
+                            <li
+                              key={line.key}
+                              className="grid gap-2 rounded-xl border px-3 py-2.5 sm:grid-cols-[1fr_140px_auto] sm:items-center"
+                            >
+                              <span className="truncate text-sm font-medium">{line.name}</span>
+                              <MoneyInput
+                                value={line.price}
+                                onChange={(price) =>
+                                  setExtras((prev) =>
+                                    prev.map((item) =>
+                                      item.key === line.key ? { ...item, price } : item,
+                                    ),
+                                  )
+                                }
+                                aria-label={t('events.extras.priceLabel', { name: line.name })}
+                              />
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() =>
+                                  setExtras((prev) => prev.filter((item) => item.key !== line.key))
+                                }
+                              >
+                                {t('common.remove')}
+                              </Button>
+                            </li>
+                          ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+
                 <FormField
                   control={form.control}
                   name="note"
@@ -566,11 +746,54 @@ export function EventFormDialog({ open, onOpenChange, event, defaultDate, onSave
                             </dd>
                           </div>
                         )}
+                      <div className="flex justify-between gap-3">
+                        <dt className="text-muted-foreground">
+                          {t('events.summary.packageAmount')}
+                        </dt>
+                        <dd className="tabular whitespace-nowrap">
+                          {packagePrice ? formatAmount(packagePrice) : '—'}
+                        </dd>
+                      </div>
+                      {(() => {
+                        const baseGuests = packageChanged
+                          ? selectedPackage?.guestCount
+                          : event?.guestCount;
+                        if (!baseGuests || !guestCount || baseGuests === guestCount) return null;
+                        return (
+                          <p className="text-xs text-muted-foreground">
+                            {t('events.summary.scaledHint', {
+                              packageGuests: baseGuests,
+                              guests: guestCount,
+                            })}
+                          </p>
+                        );
+                      })()}
+                      {(extras.length > 0 || toSum(extrasAmount) > 0) && (
+                        <div className="grid gap-1.5">
+                          <div className="flex justify-between gap-3">
+                            <dt className="text-muted-foreground">{t('events.summary.extras')}</dt>
+                            <dd className="tabular whitespace-nowrap">
+                              {formatAmount(extrasAmount)}
+                            </dd>
+                          </div>
+                          {extras.map((line) => (
+                            <div
+                              key={line.key}
+                              className="flex justify-between gap-3 pl-2 text-xs text-muted-foreground"
+                            >
+                              <dt className="min-w-0 truncate">{line.name}</dt>
+                              <dd className="tabular whitespace-nowrap">
+                                {line.price ? formatAmount(line.price) : '—'}
+                              </dd>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                       <div className="my-1 h-px bg-border" />
                       <div className="flex items-baseline justify-between gap-3">
                         <dt className="font-semibold">{t('events.summary.total')}</dt>
                         <dd className="tabular font-display text-2xl font-semibold whitespace-nowrap text-gold-dark dark:text-gold-light">
-                          {price ? formatAmount(price) : '—'}
+                          {totalPrice ? formatAmount(totalPrice) : '—'}
                         </dd>
                       </div>
                       <p className="text-right text-xs text-muted-foreground">
@@ -608,6 +831,142 @@ export function EventFormDialog({ open, onOpenChange, event, defaultDate, onSave
           form.setValue('clientId', created.id, { shouldValidate: true });
         }}
       />
+
+      <QuickExtraDialog
+        open={newOptionOpen}
+        onOpenChange={setNewOptionOpen}
+        mode="catalog"
+        onAdd={(draft) => {
+          setExtras((prev) => [...prev, draft]);
+          void queryClient.invalidateQueries({ queryKey: extraOptionKeys.all });
+        }}
+      />
+      <QuickExtraDialog
+        open={customOpen}
+        onOpenChange={setCustomOpen}
+        mode="custom"
+        onAdd={(draft) => setExtras((prev) => [...prev, draft])}
+      />
     </>
+  );
+}
+
+/** Katalogga yangi opsiya yoki bir martalik qator. */
+function QuickExtraDialog({
+  open,
+  onOpenChange,
+  mode,
+  onAdd,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  mode: 'catalog' | 'custom';
+  onAdd: (draft: ExtraDraft) => void;
+}) {
+  const { t } = useTranslation();
+  const [name, setName] = useState('');
+  const [price, setPrice] = useState('');
+  const [submitted, setSubmitted] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setName('');
+    setPrice('');
+    setSubmitted(false);
+  }, [open]);
+
+  const nameValid = name.trim().length >= 2;
+  const priceValid = price === '' || /^[0-9]\d{0,12}$/.test(price);
+
+  const mutation = useMutation({
+    mutationFn: () =>
+      extraOptionsApi.create({
+        name: name.trim(),
+        defaultPrice: price || null,
+      }),
+    onSuccess: (created) => {
+      onAdd({
+        key: `opt-${created.id}`,
+        extraOptionId: created.id,
+        name: created.name,
+        price: created.defaultPrice ? amountToInput(created.defaultPrice) : price,
+      });
+      toast.success(t('extraOptions.toast.created'));
+      onOpenChange(false);
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => !mutation.isPending && onOpenChange(next)}>
+      <DialogContent size="sm">
+        <DialogHeader>
+          <DialogTitle>
+            {t(mode === 'catalog' ? 'events.extras.addCatalog' : 'events.extras.addCustom')}
+          </DialogTitle>
+          <DialogDescription>
+            {t(mode === 'catalog' ? 'events.extras.catalogHint' : 'events.extras.customHint')}
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          noValidate
+          className="grid gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setSubmitted(true);
+            if (!nameValid || !priceValid) return;
+            if (mode === 'catalog') {
+              mutation.mutate();
+              return;
+            }
+            onAdd({
+              key: `custom-${Date.now()}`,
+              extraOptionId: null,
+              name: name.trim(),
+              price,
+            });
+            onOpenChange(false);
+          }}
+        >
+          <div className="grid gap-2">
+            <Label htmlFor={`quick-extra-name-${mode}`}>{t('extraOptions.form.name')}</Label>
+            <Input
+              id={`quick-extra-name-${mode}`}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              maxLength={120}
+              placeholder={t('extraOptions.form.namePlaceholder')}
+            />
+            {submitted && !nameValid && (
+              <p role="alert" className="text-xs font-medium text-destructive">
+                {t('extraOptions.form.nameRequired')}
+              </p>
+            )}
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor={`quick-extra-price-${mode}`}>
+              {t(mode === 'catalog' ? 'extraOptions.form.defaultPrice' : 'events.extras.price')}{' '}
+              {mode === 'catalog' && (
+                <span className="font-normal text-muted-foreground">({t('common.optional')})</span>
+              )}
+            </Label>
+            <MoneyInput id={`quick-extra-price-${mode}`} value={price} onChange={setPrice} />
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={mutation.isPending}
+            >
+              {t('common.cancel')}
+            </Button>
+            <Button type="submit" loading={mutation.isPending}>
+              {t('common.add')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

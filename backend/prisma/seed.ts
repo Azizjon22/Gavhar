@@ -51,6 +51,11 @@ async function main(): Promise<void> {
         ? 'Galereya: 5 ta albom yaratildi'
         : 'Galereya albomlari allaqachon mavjud — o‘zgartirilmadi',
     );
+    write(
+      demo.extrasAdded > 0
+        ? `Qo‘shimcha opsiyalar: ${demo.extrasAdded} ta qo‘shildi`
+        : 'Qo‘shimcha opsiyalar allaqachon mavjud — o‘zgartirilmadi',
+    );
     const addedCategories = await seedExpenseCategories(prisma);
     write(
       addedCategories > 0

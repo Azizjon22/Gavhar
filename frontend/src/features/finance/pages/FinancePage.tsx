@@ -50,9 +50,11 @@ import {
   shiftPeriod,
   todayDate,
 } from '../lib/period';
+import type { WeddingScope } from '../api/finance.api';
 import type { Expense, FinanceEvent } from '../types/finance.types';
 
 const EXPENSES_PER_PAGE = 10;
+const WEDDINGS_PER_PAGE = 15;
 
 type DialogState =
   | { type: 'expense'; expense?: Expense }
@@ -146,10 +148,17 @@ export function FinancePage() {
   const [period, setPeriod] = useState<Period>('month');
   const [anchor, setAnchor] = useState(today);
   const [page, setPage] = useState(1);
+  const [archiveScope, setArchiveScope] = useState<WeddingScope>('past');
+  const [archivePage, setArchivePage] = useState(1);
   const [dialog, setDialog] = useState<DialogState>(null);
 
   const range = periodRange(period, anchor);
   const expenseParams = { from: range.from, to: range.to, page, limit: EXPENSES_PER_PAGE };
+  const weddingParams = {
+    scope: archiveScope,
+    page: archivePage,
+    limit: WEDDINGS_PER_PAGE,
+  };
 
   const summaryQuery = useQuery({
     queryKey: financeKeys.summary(range),
@@ -161,10 +170,19 @@ export function FinancePage() {
     queryFn: () => financeApi.expenses(expenseParams),
     placeholderData: keepPreviousData,
   });
+  const weddingsQuery = useQuery({
+    queryKey: financeKeys.weddings(weddingParams),
+    queryFn: () => financeApi.weddings(weddingParams),
+    placeholderData: keepPreviousData,
+  });
   const categoriesQuery = useQuery({
     queryKey: financeKeys.categories,
     queryFn: financeApi.categories,
   });
+
+  const openEvent = (event: FinanceEvent) => {
+    if (can('events:read')) navigate(`${ROUTES.events}/${event.id}`);
+  };
 
   const deleteMutation = useMutation({
     mutationFn: (expense: Expense) => financeApi.removeExpense(expense.id),
@@ -574,6 +592,33 @@ export function FinancePage() {
                           </dd>
                         </div>
                       </dl>
+                      {summary.upcoming.events.length > 0 && (
+                        <ul className="mt-4 grid gap-2 border-t pt-3">
+                          {summary.upcoming.events.map((event) => (
+                            <li key={event.id}>
+                              <button
+                                type="button"
+                                className="flex w-full items-start justify-between gap-3 rounded-lg px-2 py-2 text-left text-sm transition-colors hover:bg-muted/60"
+                                onClick={() => openEvent(event)}
+                                disabled={!can('events:read')}
+                              >
+                                <span className="min-w-0">
+                                  <span className="block truncate font-medium">
+                                    № {event.number} ·{' '}
+                                    {event.title ?? t(`events.type.${event.type}`)}
+                                  </span>
+                                  <span className="block truncate text-xs text-muted-foreground">
+                                    {formatDate(event.startAt)} · {event.clientName}
+                                  </span>
+                                </span>
+                                <span className="tabular shrink-0 text-xs font-semibold whitespace-nowrap">
+                                  {formatAmount(event.totalAmount)}
+                                </span>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                       <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
                         {t('finance.upcoming.note')}
                       </p>
@@ -653,6 +698,61 @@ export function FinancePage() {
           </Card>
 
           <Card className="overflow-hidden">
+            <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1">
+                <CardTitle>{t('finance.archive.title')}</CardTitle>
+                <p className="text-sm text-muted-foreground">{t('finance.archive.description')}</p>
+              </div>
+              <Tabs
+                value={archiveScope}
+                onValueChange={(value) => {
+                  setArchiveScope(value as WeddingScope);
+                  setArchivePage(1);
+                }}
+              >
+                <TabsList>
+                  <TabsTrigger value="past">{t('finance.archive.past')}</TabsTrigger>
+                  <TabsTrigger value="upcoming">{t('finance.archive.upcoming')}</TabsTrigger>
+                </TabsList>
+              </Tabs>
+            </CardHeader>
+            {weddingsQuery.isError ? (
+              <ErrorState
+                error={weddingsQuery.error}
+                onRetry={() => void weddingsQuery.refetch()}
+              />
+            ) : (
+              <>
+                <DataTable
+                  columns={eventColumns}
+                  rows={weddingsQuery.data?.items}
+                  rowKey={(event) => event.id}
+                  loading={weddingsQuery.isLoading}
+                  skeletonRows={4}
+                  onRowClick={can('events:read') ? openEvent : undefined}
+                  empty={
+                    <EmptyState
+                      title={t(
+                        archiveScope === 'upcoming'
+                          ? 'finance.empty.archiveUpcomingTitle'
+                          : 'finance.empty.archivePastTitle',
+                      )}
+                      description={t(
+                        archiveScope === 'upcoming'
+                          ? 'finance.empty.archiveUpcomingText'
+                          : 'finance.empty.archivePastText',
+                      )}
+                    />
+                  }
+                />
+                {(weddingsQuery.data?.meta.totalPages ?? 1) > 1 && (
+                  <Pagination meta={weddingsQuery.data?.meta} onPageChange={setArchivePage} />
+                )}
+              </>
+            )}
+          </Card>
+
+          <Card className="overflow-hidden">
             <CardHeader>
               <CardTitle>{t('finance.events.title')}</CardTitle>
             </CardHeader>
@@ -662,9 +762,7 @@ export function FinancePage() {
               rowKey={(event) => event.id}
               loading={summaryQuery.isLoading}
               skeletonRows={3}
-              onRowClick={
-                can('events:read') ? (event) => navigate(`${ROUTES.events}/${event.id}`) : undefined
-              }
+              onRowClick={can('events:read') ? openEvent : undefined}
               empty={
                 <EmptyState
                   title={t('finance.empty.eventsTitle')}

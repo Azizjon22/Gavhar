@@ -93,6 +93,7 @@ const GALLERY_ALBUMS = [
 export interface DemoContentResult {
   menuCreated: boolean;
   albumsCreated: boolean;
+  extrasAdded: number;
 }
 
 /**
@@ -138,7 +139,26 @@ export async function seedDemoContent(prisma: PrismaClient): Promise<DemoContent
     });
   }
 
-  return { menuCreated, albumsCreated };
+  const extrasAdded = await seedExtraOptions(prisma);
+
+  return { menuCreated, albumsCreated, extrasAdded };
+}
+
+/** Fotograf / Wedding Studio / Kortej — yetishmayotganlari qo'shiladi. */
+const DEFAULT_EXTRA_OPTIONS = ['Fotograf', 'Wedding Studio', 'Kortej'] as const;
+
+export async function seedExtraOptions(prisma: PrismaClient): Promise<number> {
+  let added = 0;
+  for (const [sortOrder, name] of DEFAULT_EXTRA_OPTIONS.entries()) {
+    const exists = await prisma.extraOption.findFirst({
+      where: { name: { equals: name, mode: 'insensitive' }, deletedAt: null },
+      select: { id: true },
+    });
+    if (exists) continue;
+    await prisma.extraOption.create({ data: { name, sortOrder } });
+    added += 1;
+  }
+  return added;
 }
 
 /**

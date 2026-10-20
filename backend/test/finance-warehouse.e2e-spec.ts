@@ -125,7 +125,16 @@ describe('Hisob-kitob va ombor (e2e)', () => {
         eventsCount: 2,
         guestsCount: 200,
       });
-      expect(result.upcoming).toEqual({ count: 1, total: '30000000.00', paid: '8000000.00' });
+      expect(result.upcoming).toMatchObject({
+        count: 1,
+        total: '30000000.00',
+        paid: '8000000.00',
+      });
+      expect(result.upcoming.events).toHaveLength(1);
+      expect(result.upcoming.events[0]).toMatchObject({
+        totalAmount: '30000000.00',
+        paidAmount: '8000000.00',
+      });
       expect(result.range).toEqual({ from: day(-6), to: day(6), countedUntil: day(0) });
 
       // Grafik: davrning har kuni bor, kelajak kunlari bo'sh.
@@ -188,7 +197,8 @@ describe('Hisob-kitob va ombor (e2e)', () => {
         retainedDeposits: '3000000.00',
         eventsCount: 1,
       });
-      expect(after.upcoming).toEqual({ count: 0, total: '0.00', paid: '0.00' });
+      expect(after.upcoming).toMatchObject({ count: 0, total: '0.00', paid: '0.00' });
+      expect(after.upcoming.events).toEqual([]);
       expect(after.series.find((item: { key: string }) => item.key === day(-1))).toMatchObject({
         income: '3000000.00',
       });

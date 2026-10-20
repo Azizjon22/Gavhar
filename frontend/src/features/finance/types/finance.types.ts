@@ -45,7 +45,13 @@ export interface FinanceSummary {
   range: { from: string; to: string; countedUntil: string | null };
   totals: FinanceTotals;
   /** Hali bo'lmagan to'ylar — hisobga kirmaydi. */
-  upcoming: { count: number; total: string; paid: string };
+  upcoming: {
+    count: number;
+    total: string;
+    paid: string;
+    /** Tezkor ro'yxat (chegara bilan); to'liq arxiv — `/finance/weddings`. */
+    events: FinanceEvent[];
+  };
   /** Sotib olingan, lekin hali tasdiqlanmagan bozorlik — foydadan ayirilmagan. */
   pendingShopping: { count: number; total: string };
   series: SeriesPoint[];

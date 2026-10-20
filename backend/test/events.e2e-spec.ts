@@ -69,16 +69,19 @@ describe('Bronlar (e2e)', () => {
   };
 
   describe('narx — menyu paketidan', () => {
-    it('to‘y narxi paketdan olinadi; paket narxi yoki mehmonlar soni o‘zgarsa ham saqlanadi', async () => {
+    it('to‘y narxi paket stavkasidan hisoblanadi; mehmonlar o‘zgasa — proporsional', async () => {
       const event = await createEvent({ title: 'Anvar va Nodira to‘yi' });
       expect(event).toMatchObject({
         number: 1,
         status: 'REQUEST',
+        packageAmount: '69000000.00',
+        extrasAmount: '0.00',
         totalAmount: '69000000.00',
         paidAmount: '0.00',
         debt: '69000000.00',
         receivedAmount: '0.00',
         refundedAmount: '0.00',
+        extras: [],
         menuPackage: { id: packageId, name: 'To‘liq paket' },
         client: { fullName: 'Karimov Anvar' },
         hall: { name: 'Oltin zal' },
@@ -87,16 +90,104 @@ describe('Bronlar (e2e)', () => {
         expect(event).not.toHaveProperty(removed);
       }
 
+      // Katalog narxi o'zgarsa ham, mehmonlar soni o'zgarmaguncha bron summasi saqlanadi.
       await patch(`/menu/packages/${packageId}`, { price: '90000000' }).expect(200);
-      const fewer = await patch(`/events/${event.id}`, { guestCount: 200 }).expect(200);
-      expect(fewer.body.data).toMatchObject({ guestCount: 200, totalAmount: '69000000.00' });
+      const sameGuests = await patch(`/events/${event.id}`, { title: 'Yangilandi' }).expect(200);
+      expect(sameGuests.body.data).toMatchObject({
+        packageAmount: '69000000.00',
+        totalAmount: '69000000.00',
+      });
 
-      // Faqat boshqa paketga o'tilganda narx o'sha paketdan qayta olinadi.
+      // 69M / 300 × 200 = 46M — brondagi qotgan stavkadan (katalog 90M emas).
+      const fewer = await patch(`/events/${event.id}`, { guestCount: 200 }).expect(200);
+      expect(fewer.body.data).toMatchObject({
+        guestCount: 200,
+        packageAmount: '46000000.00',
+        totalAmount: '46000000.00',
+      });
+
+      // Boshqa paket: 40M / 300 × 200 ≈ 26 666 666.67
       const switched = await patch(`/events/${event.id}`, { menuPackageId: cheaperId }).expect(200);
       expect(switched.body.data).toMatchObject({
-        totalAmount: '40000000.00',
+        packageAmount: '26666666.67',
+        extrasAmount: '0.00',
+        totalAmount: '26666666.67',
         menuPackage: { id: cheaperId, name: 'Taomlar' },
       });
+    });
+
+    it('VIP 100 kishi paketida 250 mehmon — 2.5× narx', async () => {
+      const vipId = (
+        await post('/menu/packages', {
+          name: 'VIP',
+          price: '28000000',
+          guestCount: 100,
+          packageType: 'FULL',
+          sections: [],
+        }).expect(201)
+      ).body.data.id;
+      const event = await createEvent({
+        menuPackageId: vipId,
+        guestCount: 250,
+        startAt: at(50, 13),
+        endAt: at(50, 18),
+      });
+      expect(event).toMatchObject({
+        guestCount: 250,
+        packageAmount: '70000000.00',
+        totalAmount: '70000000.00',
+      });
+    });
+
+    it("qo'shimcha opsiyalar jami va paket narxiga qo'shiladi", async () => {
+      const option = (
+        await post('/extra-options', { name: 'Fotograf', defaultPrice: '1500000' }).expect(201)
+      ).body.data;
+
+      const event = await createEvent({
+        extras: [
+          { extraOptionId: option.id, name: 'Fotograf', price: '1500000' },
+          { name: 'Kortej', price: '500000' },
+        ],
+      });
+      expect(event).toMatchObject({
+        packageAmount: '69000000.00',
+        extrasAmount: '2000000.00',
+        totalAmount: '71000000.00',
+        debt: '71000000.00',
+      });
+      expect(event.extras).toEqual([
+        expect.objectContaining({
+          extraOptionId: option.id,
+          name: 'Fotograf',
+          price: '1500000.00',
+        }),
+        expect.objectContaining({ extraOptionId: null, name: 'Kortej', price: '500000.00' }),
+      ]);
+
+      await pay(event.id, { amount: '70000000' }).expect(201);
+      const tooLow = await patch(`/events/${event.id}`, {
+        extras: [{ name: 'Fotograf', price: '100000' }],
+      }).expect(409);
+      expect(tooLow.body.error).toMatchObject({
+        code: 'TOTAL_BELOW_PAID',
+        details: { paidAmount: '70000000.00', totalAmount: '69100000.00' },
+      });
+
+      const updated = await patch(`/events/${event.id}`, {
+        extras: [
+          { extraOptionId: option.id, name: 'Fotograf', price: '2000000' },
+          { name: 'Wedding Studio', price: '1000000' },
+        ],
+      }).expect(200);
+      expect(updated.body.data).toMatchObject({
+        packageAmount: '69000000.00',
+        extrasAmount: '3000000.00',
+        totalAmount: '72000000.00',
+        paidAmount: '70000000.00',
+        debt: '2000000.00',
+      });
+      expect(updated.body.data.extras).toHaveLength(2);
     });
 
     it('stol turi va 1-/2-ovqat: ovqatni faqat SUPER_ADMIN belgilaydi', async () => {
@@ -364,7 +455,7 @@ describe('Bronlar (e2e)', () => {
       expect(fresh.body.data).toMatchObject({ paidAmount: '60000000.00', debt: '9000000.00' });
     });
 
-    it("to'langandan arzon paketga o'tib bo'lmaydi; mehmonlar sonini o'zgartirsa bo'ladi", async () => {
+    it("to'langandan arzon paketga yoki kam mehmonga o'tib bo'lmaydi", async () => {
       const event = await createEvent();
       await pay(event.id, { amount: '60000000' }).expect(201);
 
@@ -373,7 +464,11 @@ describe('Bronlar (e2e)', () => {
         code: 'TOTAL_BELOW_PAID',
         details: { paidAmount: '60000000.00', totalAmount: '40000000.00' },
       });
-      await patch(`/events/${event.id}`, { guestCount: 100 }).expect(200);
+      // 69M / 300 × 100 = 23M < 60M to'langan
+      const tooFew = await patch(`/events/${event.id}`, { guestCount: 100 }).expect(409);
+      expect(tooFew.body.error.code).toBe('TOTAL_BELOW_PAID');
+      // 69M / 300 × 270 = 62.1M ≥ 60M
+      await patch(`/events/${event.id}`, { guestCount: 270 }).expect(200);
     });
 
     it.each([[{ currency: 'USD' }], [{ kind: 'DEPOSIT' }]])(

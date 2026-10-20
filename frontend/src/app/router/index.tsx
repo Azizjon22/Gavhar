@@ -178,6 +178,19 @@ const routes: RouteObject[] = [
                     ],
                   },
                   {
+                    element: <RequirePermission permission="events:update" />,
+                    children: [
+                      {
+                        path: ROUTES.extraOptions,
+                        lazy: async () => ({
+                          Component: (
+                            await import('@/features/extra-options/pages/ExtraOptionsPage')
+                          ).ExtraOptionsPage,
+                        }),
+                      },
+                    ],
+                  },
+                  {
                     element: <RequirePermission permission="menu:read" />,
                     children: [
                       {
