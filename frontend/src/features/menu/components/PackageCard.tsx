@@ -2,7 +2,6 @@ import { Check } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge } from '@/components/ui/badge';
-import { formatAmount } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { useLocaleStore } from '@/stores/locale.store';
 import { type MenuPackage, localizedName } from '../types/menu.types';
@@ -16,7 +15,7 @@ interface PackageCardProps {
   className?: string;
 }
 
-/** Menyu paketi kartasi: narx va tarkib. Boshqaruv sahifasida ishlatiladi. */
+/** Menyu paketi kartasi: nom va tarkib. Boshqaruv sahifasida ishlatiladi. */
 export function PackageCard({ pkg, header, footer, className }: PackageCardProps) {
   const { t } = useTranslation();
   const language = useLocaleStore((state) => state.language);
@@ -44,18 +43,8 @@ export function PackageCard({ pkg, header, footer, className }: PackageCardProps
         <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{pkg.description}</p>
       )}
 
-      <p className="mt-4 flex flex-wrap items-baseline gap-x-2">
-        <span className="tabular font-display text-4xl font-semibold text-gold-dark dark:text-gold-light">
-          {formatAmount(pkg.price)}
-        </span>
-        <span className="text-sm text-muted-foreground">{t('common.currency')}</span>
-      </p>
-      <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-        <span className="tabular font-medium text-foreground">
-          {t('menu.forGuests', { count: pkg.guestCount })}
-        </span>
-        <span aria-hidden="true">·</span>
-        <span>{t(`menu.packageType.${pkg.packageType}`)}</span>
+      <p className="mt-4 text-sm text-muted-foreground">
+        {t(`menu.packageType.${pkg.packageType}`)}
       </p>
 
       <ul className="mt-5 grid flex-1 content-start gap-2.5 border-t pt-5 text-sm">

@@ -100,6 +100,8 @@ export interface EventPayload {
   /** To'y narxi shu paketdan olinadi va bronda qotib qoladi. */
   menuPackageId: string;
   tableCapacity: number | null;
+  /** Qo'lda belgilangan paket summasi; yo'q bo'lsa server proporsional hisoblaydi. */
+  packageAmount?: string;
   /** Faqat super admin yuboradi — boshqalarda maydon umuman bo'lmaydi. */
   firstDish?: string | null;
   secondDish?: string | null;

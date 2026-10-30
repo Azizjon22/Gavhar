@@ -119,6 +119,15 @@ export class CreateEventDto {
   @Max(10_000)
   guestCount: number;
 
+  @ApiPropertyOptional({
+    example: '42000000.00',
+    description:
+      'Paket summasi (so‘m). Berilmasa — (paket.narxi / paket.mehmonlari) × bron.mehmonlari',
+  })
+  @IsOptional()
+  @IsMoney()
+  packageAmount?: string;
+
   @ApiPropertyOptional({ nullable: true })
   @IsOptional()
   @ValidateIf((_, value) => value !== null)

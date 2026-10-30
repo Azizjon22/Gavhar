@@ -48,7 +48,7 @@ import { errorMessage } from '@/lib/error-message';
 import { formatDateTime, formatTime, inAppZone, zonedIso } from '@/lib/format';
 import { amountToInput, formatAmount, toSum } from '@/lib/money';
 import { eventKeys, eventsApi } from '../api/events.api';
-import { bookingTotal, packageAmountForGuests } from '../lib/event-totals';
+import { bookingTotal } from '../lib/event-totals';
 import { EVENT_TYPES, type EventDetail, TABLE_CAPACITIES } from '../types/event.types';
 import { ClientCombobox, type ClientOption } from './ClientCombobox';
 
@@ -72,6 +72,8 @@ const schema = z
     startTime: z.string().regex(/^\d{2}:\d{2}$/, 'validation.timeRequired'),
     endTime: z.string().regex(/^\d{2}:\d{2}$/, 'validation.timeRequired'),
     guestCount: z.string().regex(/^[1-9]\d{0,4}$/, 'validation.guestCount'),
+    /** Paket summasi (so'm) — forma maydoni; yuborishda state bilan sinxron. */
+    packageAmount: z.string(),
     /** To'y narxi shu paketdan olinadi. */
     menuPackageId: z.string().min(1, 'validation.menuPackageRequired'),
     /** Bo'sh satr — stol turi ko'rsatilmagan. */
@@ -112,6 +114,7 @@ const emptyValues = (date: string): Values => ({
   startTime: '18:00',
   endTime: '23:00',
   guestCount: '',
+  packageAmount: '',
   menuPackageId: '',
   tableCapacity: '',
   firstDish: '',
@@ -164,6 +167,7 @@ export function EventFormDialog({ open, onOpenChange, event, defaultDate, onSave
             startTime: formatTime(event.startAt),
             endTime: formatTime(event.endAt),
             guestCount: String(event.guestCount),
+            packageAmount: event.packageAmount ? amountToInput(event.packageAmount) : '',
             menuPackageId: event.menuPackage?.id ?? '',
             tableCapacity:
               event.tableCapacity === 10 ? '10' : event.tableCapacity === 12 ? '12' : '',
@@ -212,11 +216,8 @@ export function EventFormDialog({ open, onOpenChange, event, defaultDate, onSave
   const overCapacity = selectedHall !== undefined && guestCount > selectedHall.capacity;
   const endsNextDay = values.endTime !== '' && values.endTime < values.startTime;
   const selectedPackage = packageOptions.find((pkg) => pkg.id === values.menuPackageId);
-  // Yangi paket / yaratish: katalog narxidan; tahrirda paket o'zgarmasa — brondagi qotgan stavkadan.
-  const packageChanged = !isEdit || values.menuPackageId !== event.menuPackage?.id;
-  const packagePrice = packageChanged
-    ? packageAmountForGuests(selectedPackage?.price, selectedPackage?.guestCount, guestCount)
-    : packageAmountForGuests(event.packageAmount, event.guestCount, guestCount);
+  /** Summani foydalanuvchi o'zi kiritadi — paket tanlash avtomatik to'ldirmaydi. */
+  const packagePrice = values.packageAmount || null;
   const extrasAmount = String(extras.reduce((sum, line) => sum + toSum(line.price), 0));
   const totalPrice = packagePrice
     ? bookingTotal(
@@ -270,8 +271,9 @@ export function EventFormDialog({ open, onOpenChange, event, defaultDate, onSave
           secondDish: data.secondDish || null,
         }),
         note: data.note || null,
-        // Pul ko'rinmasa opsiyalarni yubormaymiz — serverdagi qatorlar saqlanadi.
+        // Pul ko'rinmasa summa/opsiyalarni yubormaymiz — server o'zi hisoblaydi.
         ...(showMoney && {
+          packageAmount: data.packageAmount || undefined,
           extras: extras.map((line) => ({
             extraOptionId: line.extraOptionId,
             name: line.name,
@@ -322,6 +324,14 @@ export function EventFormDialog({ open, onOpenChange, event, defaultDate, onSave
             <form
               onSubmit={form.handleSubmit((formValues) => {
                 setBusy(null);
+                if (showMoney && !/^[1-9]\d{0,12}$/.test(formValues.packageAmount)) {
+                  form.setError(
+                    'packageAmount',
+                    { message: 'validation.amount' },
+                    { shouldFocus: true },
+                  );
+                  return;
+                }
                 mutation.mutate(formValues);
               })}
               className={showMoney ? 'grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]' : 'grid gap-6'}
@@ -418,7 +428,7 @@ export function EventFormDialog({ open, onOpenChange, event, defaultDate, onSave
                             inputMode="numeric"
                             maxLength={5}
                             placeholder="300"
-                            className="tabular"
+                            className="tabular text-center"
                             {...field}
                             onChange={(e) => field.onChange(e.target.value.replace(/\D/g, ''))}
                           />
@@ -432,6 +442,38 @@ export function EventFormDialog({ open, onOpenChange, event, defaultDate, onSave
                       </FormItem>
                     )}
                   />
+                  {showMoney && (
+                    <FormField
+                      control={form.control}
+                      name="packageAmount"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>{t('events.form.amount')}</FormLabel>
+                          <FormControl>
+                            <Input
+                              inputMode="numeric"
+                              autoComplete="off"
+                              placeholder="0"
+                              className="tabular text-center"
+                              value={field.value}
+                              onChange={(event) => {
+                                field.onChange(
+                                  event.target.value
+                                    .replace(/\D/g, '')
+                                    .replace(/^0+(?=\d)/, '')
+                                    .slice(0, 13),
+                                );
+                              }}
+                              onBlur={field.onBlur}
+                              name={field.name}
+                              ref={field.ref}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  )}
                 </div>
 
                 <div className="grid gap-5 sm:grid-cols-[minmax(0,1.3fr)_1fr_1fr]">
@@ -516,11 +558,6 @@ export function EventFormDialog({ open, onOpenChange, event, defaultDate, onSave
                           {packageOptions.map((pkg) => (
                             <SelectItem key={pkg.id} value={pkg.id}>
                               {pkg.name}
-                              {pkg.guestCount !== null &&
-                                ` · ${t('menu.forGuests', { count: pkg.guestCount })}`}
-                              {showMoney &&
-                                pkg.price &&
-                                ` · ${formatAmount(pkg.price)} ${t('common.currency')}`}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -735,17 +772,6 @@ export function EventFormDialog({ open, onOpenChange, event, defaultDate, onSave
                           {selectedPackage?.name ?? '—'}
                         </dd>
                       </div>
-                      {selectedPackage?.guestCount !== null &&
-                        selectedPackage?.guestCount !== undefined && (
-                          <div className="flex justify-between gap-3">
-                            <dt className="text-muted-foreground">
-                              {t('events.summary.packageGuests')}
-                            </dt>
-                            <dd className="tabular">
-                              {t('menu.forGuests', { count: selectedPackage.guestCount })}
-                            </dd>
-                          </div>
-                        )}
                       <div className="flex justify-between gap-3">
                         <dt className="text-muted-foreground">
                           {t('events.summary.packageAmount')}
@@ -754,20 +780,6 @@ export function EventFormDialog({ open, onOpenChange, event, defaultDate, onSave
                           {packagePrice ? formatAmount(packagePrice) : '—'}
                         </dd>
                       </div>
-                      {(() => {
-                        const baseGuests = packageChanged
-                          ? selectedPackage?.guestCount
-                          : event?.guestCount;
-                        if (!baseGuests || !guestCount || baseGuests === guestCount) return null;
-                        return (
-                          <p className="text-xs text-muted-foreground">
-                            {t('events.summary.scaledHint', {
-                              packageGuests: baseGuests,
-                              guests: guestCount,
-                            })}
-                          </p>
-                        );
-                      })()}
                       {(extras.length > 0 || toSum(extrasAmount) > 0) && (
                         <div className="grid gap-1.5">
                           <div className="flex justify-between gap-3">
@@ -801,7 +813,7 @@ export function EventFormDialog({ open, onOpenChange, event, defaultDate, onSave
                       </p>
                     </dl>
                     <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-                      {t(isEdit ? 'events.summary.fixedHint' : 'events.summary.packageHint')}
+                      {t('events.summary.manualAmountHint')}
                     </p>
                   </div>
                 )}

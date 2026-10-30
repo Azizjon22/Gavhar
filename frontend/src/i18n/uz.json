@@ -952,6 +952,7 @@
       "title": "Nomi",
       "titlePlaceholder": "Masalan: Anvar va Nodira to‘yi",
       "guestCount": "Mehmonlar soni",
+      "amount": "Summa",
       "overCapacity": "Zal sig‘imi {{capacity}} kishi — bu sondan ko‘p bo‘lsa bron saqlanmaydi.",
       "date": "Sana",
       "startTime": "Boshlanishi",
@@ -969,7 +970,7 @@
       "secondDish": "2-ovqat",
       "dishPlaceholder": "Masalan: Osh",
       "dishHint": "1- va 2-ovqatni faqat super admin belgilaydi.",
-      "descriptionByPackage": "To‘y narxi paket stavkasiga va mehmonlar soniga qarab hisoblanadi.",
+      "descriptionByPackage": "Paketni tanlang va summani o‘zingiz kiriting.",
       "menuPackagePlaceholder": "Paketni tanlang"
     },
     "extras": {
@@ -992,8 +993,9 @@
       "packageAmount": "Paket narxi",
       "extras": "Qo‘shimcha xizmatlar",
       "packageGuests": "Paket",
-      "packageHint": "Jami = (paket narxi ÷ paket mehmonlari) × mehmonlar + qo‘shimcha xizmatlar.",
-      "fixedHint": "Paket yoki mehmonlar soni o‘zgasa — paket summasi qayta hisoblanadi.",
+      "packageHint": "Jami = kiritilgan summa + qo‘shimcha xizmatlar.",
+      "fixedHint": "Jami = kiritilgan summa + qo‘shimcha xizmatlar.",
+      "manualAmountHint": "Jami = kiritilgan summa + qo‘shimcha xizmatlar.",
       "scaledHint": "Paket {{packageGuests}} kishi uchun — {{guests}} mehmonga proporsional.",
       "received": "Olingan",
       "refunded": "Qaytarilgan"
@@ -1259,7 +1261,7 @@
     "menu": {
       "eyebrow": "Dasturxon",
       "title": "To‘y menyusi",
-      "text": "Paketni tanlang — ichida nimalar borligini ko‘rasiz. Narx — ko‘rsatilgan mehmonlar soni uchun butun paket narxi, so‘mda.",
+      "text": "Paketni tanlang — ichida nimalar borligini ko‘rasiz.",
       "dishCount_one": "{{count}} xil taom",
       "dishCount_other": "{{count}} xil taom",
       "view": "Menyuni ko‘rish",

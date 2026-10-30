@@ -202,11 +202,10 @@ export class EventsService {
     const menuPackage = await this.loadMenuPackage(dto.menuPackageId);
     await this.assertHallFree(dto.hallId, dto.startAt, dto.endAt);
     const extras = await this.normalizeExtras(dto.extras);
-    const packageAmount = packageAmountForGuests(
-      menuPackage.price,
-      menuPackage.guestCount,
-      dto.guestCount,
-    );
+    const packageAmount =
+      dto.packageAmount !== undefined
+        ? money(dto.packageAmount)
+        : packageAmountForGuests(menuPackage.price, menuPackage.guestCount, dto.guestCount);
     const totalAmount = packageAmount.add(extrasSum(extras));
 
     const event = await this.guardOverlap(() =>
@@ -279,13 +278,22 @@ export class EventsService {
       await this.assertCapacity(hallId, guestCount);
     }
 
-    // Paket yoki mehmonlar soni o'zgasa — paket summasi qayta hisoblanadi.
+    // Qo'lda yuborilgan summa ustun; aks holda paket/mehmonlar bo'yicha qayta hisob.
     let packageAmount = before.packageAmount;
     let packageFields: { menuPackageId: string; menuPackageName: string } | null = null;
     const packageChanged =
       dto.menuPackageId !== undefined && dto.menuPackageId !== before.menuPackageId;
     const guestsChanged = guestCount !== before.guestCount;
-    if (packageChanged) {
+    if (dto.packageAmount !== undefined) {
+      packageAmount = money(dto.packageAmount);
+      if (packageChanged) {
+        const selected = await this.loadMenuPackage(dto.menuPackageId);
+        packageFields = {
+          menuPackageId: selected.id,
+          menuPackageName: selected.name,
+        };
+      }
+    } else if (packageChanged) {
       const selected = await this.loadMenuPackage(dto.menuPackageId);
       packageAmount = packageAmountForGuests(selected.price, selected.guestCount, guestCount);
       packageFields = {

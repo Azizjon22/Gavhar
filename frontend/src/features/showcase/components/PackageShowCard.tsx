@@ -4,7 +4,6 @@ import { Link } from 'react-router-dom';
 import { ROUTES } from '@/app/router/paths';
 import type { Dish } from '@/features/menu/api/dishes.api';
 import type { MenuPackage } from '@/features/menu/types/menu.types';
-import { formatAmount } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { dishCount, packageCover, romanNumeral } from '../lib/package';
 import { PackageCoverArt } from './Ornaments';
@@ -16,8 +15,7 @@ interface PackageShowCardProps {
 }
 
 /**
- * Taqdimotdagi paket kartasi: muqova rasmi ustida nom, 1 kishilik narx va tanlangan
- * mehmonlar soni uchun jami summa. Bosilganda paketning to'liq menyusi ochiladi.
+ * Taqdimotdagi paket kartasi: muqova, nom va tarkib. Bosilganda to'liq menyu ochiladi.
  */
 export function PackageShowCard({ pkg, index, dishes }: PackageShowCardProps) {
   const { t } = useTranslation();
@@ -66,12 +64,10 @@ export function PackageShowCard({ pkg, index, dishes }: PackageShowCardProps) {
         <div className="mt-4 h-px w-full bg-gradient-to-r from-gold/70 via-gold/25 to-transparent" />
 
         <div className="mt-4 flex items-end justify-between gap-3">
-          <p>
-            <span className="text-gilded tabular block font-display text-[clamp(2.1rem,13cqw,3.75rem)] leading-none font-semibold">
-              {formatAmount(pkg.price)}
-            </span>
-            <span className="mt-2 block text-[11px] font-medium tracking-[0.2em] text-white/60 uppercase">
-              {t('showcase.menu.priceFor', { count: pkg.guestCount })}
+          <p className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.07] px-4 py-3 backdrop-blur-md">
+            <span className="text-xs text-white/60">{t('showcase.menu.includes')}</span>
+            <span className="text-sm font-semibold text-white">
+              {t(`menu.packageType.${pkg.packageType}`)}
             </span>
           </p>
           <span
@@ -82,12 +78,6 @@ export function PackageShowCard({ pkg, index, dishes }: PackageShowCardProps) {
           </span>
         </div>
 
-        <p className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.07] px-4 py-3 backdrop-blur-md">
-          <span className="text-xs text-white/60">{t('showcase.menu.includes')}</span>
-          <span className="text-sm font-semibold text-white">
-            {t(`menu.packageType.${pkg.packageType}`)}
-          </span>
-        </p>
         <p className="mt-3 text-xs text-white/50">
           {t('showcase.menu.dishCount', { count: dishCount(pkg) })}
           <span className="mx-2 text-gold">·</span>

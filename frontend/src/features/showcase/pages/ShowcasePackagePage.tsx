@@ -15,7 +15,6 @@ import { menuApi, menuKeys } from '@/features/menu/api/menu.api';
 import { localizedName } from '@/features/menu/types/menu.types';
 import { useBrand } from '@/features/settings/api/brand.api';
 import { usePermissions } from '@/hooks/use-permissions';
-import { formatAmount } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { useLocaleStore } from '@/stores/locale.store';
 import { DishSlider } from '../components/DishSlider';
@@ -158,7 +157,7 @@ function DishRow({
 }
 
 /**
- * Bitta menyu paketining taqdimot sahifasi: to'liq ekranli muqova va narx,
+ * Bitta menyu paketining taqdimot sahifasi: to'liq ekranli muqova,
  * restoran menyusi ko'rinishidagi taomlar varag'i, taomlar rasmlari va shu paketga
  * tegishli galereya (albomlar).
  */
@@ -288,19 +287,6 @@ export function ShowcasePackagePage() {
               </span>
             )}
             <GemDivider className="mt-7 text-gold" />
-            <motion.p
-              initial={{ opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.9, ease: EASE, delay: 0.3 }}
-              className="mt-6"
-            >
-              <span className="text-gilded tabular block pb-1 font-display text-[clamp(3.25rem,min(9vw,11svh),7.5rem)] leading-none font-semibold">
-                {formatAmount(pkg.price)}
-              </span>
-              <span className="mt-2 block text-sm font-medium tracking-[0.3em] text-white/70 uppercase">
-                {t('showcase.menu.priceFor', { count: pkg.guestCount })}
-              </span>
-            </motion.p>
             {pkg.description && (
               <p className="mx-auto mt-7 max-w-xl text-base leading-relaxed text-white/75 sm:text-lg">
                 {pkg.description}
@@ -340,16 +326,7 @@ export function ShowcasePackagePage() {
                 <CornerFlourish className="right-4 bottom-4 rotate-180 text-[#c6a15a]" />
                 <CornerFlourish className="bottom-4 left-4 -rotate-90 text-[#c6a15a]" />
 
-                <p className="absolute top-8 right-6 text-right sm:top-10 sm:right-10">
-                  <span className="block font-display text-lg leading-none font-semibold text-[#f3e6c4] tabular-nums sm:text-xl">
-                    {formatAmount(pkg.price)}
-                  </span>
-                  <span className="mt-1 block text-[10px] tracking-[0.14em] text-[#cbb892]/80 uppercase">
-                    {t('menu.forGuests', { count: pkg.guestCount })}
-                  </span>
-                </p>
-
-                <div className="relative px-16 pt-6 text-center sm:pt-2">
+                <div className="relative px-6 pt-6 text-center sm:px-16 sm:pt-2">
                   <h2 className="font-display text-[clamp(3.25rem,7vw,5rem)] leading-none font-medium text-[#f3e6c4] italic">
                     {t('showcase.package.cardTitle')}
                   </h2>
@@ -506,12 +483,6 @@ export function ShowcasePackagePage() {
                     <p className="min-w-0">
                       <span className="line-clamp-2 block font-display text-2xl leading-tight font-semibold text-white">
                         {item.name}
-                      </span>
-                      <span className="text-gilded tabular mt-1 block font-display text-3xl leading-none font-semibold">
-                        {formatAmount(item.price)}
-                      </span>
-                      <span className="mt-1.5 block text-[10px] font-medium tracking-[0.2em] text-white/55 uppercase">
-                        {t('showcase.menu.priceFor', { count: item.guestCount })}
                       </span>
                     </p>
                     <span
