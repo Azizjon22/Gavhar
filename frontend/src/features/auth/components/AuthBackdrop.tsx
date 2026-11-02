@@ -67,7 +67,10 @@ function OutlineGem({ size }: { size: number }) {
  */
 export function AuthBackdrop({ children }: { children: ReactNode }) {
   return (
-    <div className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-[#061a14] text-white">
+    // `overflow-clip`, `hidden` emas: `hidden` blok baribir aylantiriladigan bo'ladi —
+    // `#menu` ga o'tishda (scrollIntoView) brauzer uni ham aylantirib, mazmunni yuqoriga
+    // surib qo'yardi va sahifa oxirida bo'sh joy ochilardi.
+    <div className="relative isolate flex min-h-dvh flex-col overflow-clip bg-[#061a14] text-white">
       <div className="pointer-events-none absolute inset-0 -z-10" aria-hidden="true">
         <div className="absolute inset-0 bg-[radial-gradient(110%_80%_at_12%_0%,#17624b_0%,transparent_58%),radial-gradient(90%_70%_at_100%_100%,#0f4c3a_0%,transparent_62%)]" />
         <motion.div

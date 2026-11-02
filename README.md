@@ -22,7 +22,7 @@ pnpm db:seed        # ruxsatlar, tizim rollari, birinchi SUPER_ADMIN
 pnpm dev            # backend + frontend
 ```
 
-Birinchi SUPER_ADMIN'ning email va paroli `.env` dagi `SEED_SUPER_ADMIN_*` qiymatlaridan olinadi. Birinchi kirishda parolni almashtirish va 2FA ulash majburiy.
+Birinchi SUPER_ADMIN'ning email va paroli `.env` dagi `SEED_SUPER_ADMIN_*` qiymatlaridan olinadi. Birinchi kirishda parolni almashtirish majburiy.
 
 | Xizmat        | Manzil                         |
 | ------------- | ------------------------------ |
@@ -50,7 +50,7 @@ Portlar standartdan farq qiladi — boshqa loyihalar bilan to'qnashmasligi uchun
 
 Ma'lumotlar bazasi: `pnpm db:migrate` (yangi migratsiya), `pnpm db:deploy`, `pnpm db:seed`, `pnpm db:studio`.
 
-Parolni tiklash: SUPER_ADMIN har qanday xodimga «Foydalanuvchilar» bo'limidan yangi vaqtinchalik parol beradi. Yagona SUPER_ADMIN'ning o'zi parolini unutsa, serverda `pnpm user:reset-password <email>` ishlatiladi (`--reset-2fa` — telefon yo'qolgan bo'lsa ikki bosqichli himoyani ham o'chiradi). Buyruq vaqtinchalik parolni bir marta ko'rsatadi, eski sessiyalarni yopadi, blokni olib tashlaydi va audit jurnaliga yozadi.
+Parolni tiklash: SUPER_ADMIN har qanday xodimga «Foydalanuvchilar» bo'limidan yangi vaqtinchalik parol beradi. Yagona SUPER_ADMIN'ning o'zi parolini unutsa, serverda `pnpm user:reset-password <email>` ishlatiladi. Buyruq vaqtinchalik parolni bir marta ko'rsatadi, eski sessiyalarni yopadi, blokni olib tashlaydi va audit jurnaliga yozadi.
 
 E2E testlar: `pnpm test:e2e`. Ular haqiqiy PostgreSQL va Redis'da, lekin alohida bazada (`gavhar_test`, Redis DB 1) ishlaydi — dev ma'lumotlariga tegmaydi.
 
@@ -80,9 +80,7 @@ Yagona `.env` monorepo ildizida turadi; backend, frontend (Vite) va docker-compo
 | `JWT_ACCESS_TTL_MINUTES`                    | Access token muddati, standart 15                         |
 | `REFRESH_TOKEN_TTL_DAYS`                    | Refresh token muddati, standart 7                         |
 | `PASSWORD_PEPPER`                           | Parol hash'iga qo'shiladigan server siri, kamida 32 belgi |
-| `ENCRYPTION_KEY`                            | AES-256-GCM kaliti, 64 ta hex belgi                       |
 | `COOKIE_SECURE`                             | Cookie faqat HTTPS orqali                                 |
-| `SUPER_ADMIN_2FA_REQUIRED`                  | SUPER_ADMIN uchun 2FA majburiymi (standart `true`)        |
 | `DEV_LOGIN_ENABLED`                         | Parolsiz tezkor kirish (faqat ishlab chiqish)             |
 | `TELEGRAM_BOT_TOKEN`                        | Telegram bot tokeni; bo'sh bo'lsa bot o'chiq              |
 | `TELEGRAM_WEB_URL`                          | Bot tugmalari ochadigan sayt (bo'sh — `APP_URL`)          |
@@ -92,7 +90,7 @@ Yagona `.env` monorepo ildizida turadi; backend, frontend (Vite) va docker-compo
 
 Production'da qo'shimcha talablar tekshiriladi: `COOKIE_SECURE=true`, `APP_URL` https bo'lishi, pepper va JWT siri bir xil bo'lmasligi.
 
-> `PASSWORD_PEPPER` va `ENCRYPTION_KEY` yo'qolsa yoki o'zgarsa, barcha parollar va 2FA sirlari yaroqsiz bo'ladi. Ularni xavfsiz joyda zaxiralang.
+> `PASSWORD_PEPPER` yo'qolsa yoki o'zgarsa, barcha parollar yaroqsiz bo'ladi. Ularni xavfsiz joyda zaxiralang.
 
 ## Arxitektura
 
@@ -159,7 +157,7 @@ Har bir javobda `X-Request-Id` sarlavhasi bor — loglardan so'rovni topish uchu
 | Komponentlar  | `components/ui` — shadcn uslubidagi Radix asosli komponentlar; `components/shared` — DataTable, PageHeader, ConfirmDialog, EmptyState                                        |
 | Sessiya       | Access token faqat xotirada. Ilova ochilganda cookie'dagi refresh token bilan tiklanadi; 401 da bir marta yangilab qayta uriniladi (`lib/auth-session.ts`, `lib/api-client`) |
 | Ko‘p tab      | Refresh so‘rovlari Web Locks orqali navbatga qo‘yiladi (aks holda rotation tokenni "o‘g‘irlangan" deb hisoblardi); chiqish barcha tablarga tarqaladi                         |
-| Routing       | `app/router/guards.tsx`: kirmagan → login; parol almashtirilmagan yoki 2FA ulanmagan → majburiy sozlash; ruxsati yo‘q → 403                                                  |
+| Routing       | `app/router/guards.tsx`: kirmagan → login; parol almashtirilmagan ulanmagan → majburiy sozlash; ruxsati yo‘q → 403                                                           |
 | Ruxsatlar     | Menyu bandlari `components/layout/nav.ts` da `visible(user)` orqali; tugmalar uchun `usePermissions().can(...)`                                                              |
 | Tillar        | O‘zbek (asosiy) va rus. Xato xabarlari server kodi bo‘yicha tarjima qilinadi (`errors.codes.*`). Test ikkala lug‘at to‘liq va bir xil ekanini tekshiradi                     |
 | Vaqt          | Hamma joyda `Asia/Tashkent` bo‘yicha ko‘rsatiladi (`lib/format.ts`)                                                                                                          |
@@ -295,7 +293,6 @@ Super admin uchun taom bo'yicha bo'linish ko'rinmaydi — unga har mahsulotning 
 | Rotation           | Har refreshda yangi token. Ishlatilgan token qayta kelsa — foydalanuvchining barcha sessiyalari bekor qilinadi                               |
 | Sessiyani bekor    | Redis'dagi qora ro'yxat orqali darhol kuchga kiradi (15 daqiqa kutilmaydi)                                                                   |
 | Brute-force        | IP bo'yicha rate-limit + hisob bo'yicha bloklash: 5 xatodan keyin 1 → 5 → 15 → 60 daqiqa                                                     |
-| 2FA                | TOTP, sir AES-256-GCM bilan shifrlangan, 10 ta bir martalik zaxira kod (hash holida). SUPER_ADMIN uchun majburiy. Kod qayta ishlatilmaydi    |
 | CSRF               | Cookie ishlatadigan endpointlar (refresh, logout) uchun double-submit token (`X-CSRF-Token`)                                                 |
 | RBAC               | `resource:action` ruxsatlar, `@Permissions()` + global guard. Foydalanuvchi, rol va audit boshqaruvi faqat SUPER_ADMIN'da, rolga berilmaydi  |
 | Oxirgi SUPER_ADMIN | O'chirib, bloklab yoki pasaytirib bo'lmaydi (Serializable tranzaksiyada tekshiriladi)                                                        |
@@ -312,7 +309,7 @@ Ishlab chiqish paytida har safar parol kiritmaslik va rollarni tez sinash uchun 
 - tepadagi hisob menyusida «Rolni almashtirish» paydo bo'ladi;
 - har sahifada «Sinov rejimi» belgisi eslatib turadi.
 
-Har bir rol uchun alohida sinov hisobi ochiladi (`dev-…@dev-login.invalid`); haqiqiy hisoblarga tegilmaydi, parol, 2FA va majburiy parol almashtirish so'ralmaydi. Sinov hisobi «oxirgi SUPER_ADMIN» himoyasida hisobga olinmaydi.
+Har bir rol uchun alohida sinov hisobi ochiladi (`dev-…@dev-login.invalid`); haqiqiy hisoblarga tegilmaydi, parol va majburiy parol almashtirish so'ralmaydi. Sinov hisobi «oxirgi SUPER_ADMIN» himoyasida hisobga olinmaydi.
 
 **Bu rejim xavfsizlikni butunlay o'chiradi.** `NODE_ENV=production` bo'lsa, `DEV_LOGIN_ENABLED=true` bilan server ishga tushmaydi. Ishni tugatgach `false` qiling — server keyingi ishga tushishda sinov hisoblarini bloklaydi va sessiyalarini bekor qiladi.
 

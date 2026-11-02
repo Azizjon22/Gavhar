@@ -33,6 +33,7 @@ import {
   type ShoppingList,
   isItemDone,
 } from '../types/shopping.types';
+import { seededName } from '@/lib/seeded-names';
 
 export interface PurchaseTarget {
   /** Berilmasa — umumiy bozorlik. */
@@ -239,7 +240,7 @@ export function PurchaseDialog({ target, onClose }: Props) {
                           )}
                         >
                           {bought && <Check className="size-4 shrink-0 text-success" />}
-                          {item.name}
+                          {seededName(item.name)}
                         </p>
                         <p className="tabular text-xs text-muted-foreground">
                           {item.skipped
@@ -336,7 +337,7 @@ export function PurchaseDialog({ target, onClose }: Props) {
                   )}
                 >
                   <div className="min-w-0 sm:pt-1.5">
-                    <p className="font-semibold">{item.name}</p>
+                    <p className="font-semibold">{seededName(item.name)}</p>
                     <p className="tabular text-xs text-muted-foreground">
                       {t('shopping.purchase.planned', {
                         quantity: formatQuantity(item.quantity),

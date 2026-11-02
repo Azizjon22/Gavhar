@@ -27,6 +27,7 @@ import { amountToInput } from '@/lib/money';
 import { financeApi, financeKeys } from '../api/finance.api';
 import { todayDate } from '../lib/period';
 import type { Expense, ExpenseCategory } from '../types/finance.types';
+import { seededName } from '@/lib/seeded-names';
 
 interface Props {
   open: boolean;
@@ -133,7 +134,7 @@ export function ExpenseFormDialog({ open, onOpenChange, categories, expense, eve
               <SelectContent>
                 {options.map((category) => (
                   <SelectItem key={category.id} value={category.id}>
-                    {category.name}
+                    {seededName(category.name)}
                   </SelectItem>
                 ))}
               </SelectContent>

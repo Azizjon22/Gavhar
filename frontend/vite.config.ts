@@ -12,6 +12,14 @@ export default defineConfig(({ mode }) => {
   const apiTarget = `http://localhost:${env.API_PORT ?? 4100}`;
   // Telegram Mini App uchun https tunnel manzili (TELEGRAM_WEB_URL) — Vite uni tanishi kerak.
   const tunnelHost = env.TELEGRAM_WEB_URL ? new URL(env.TELEGRAM_WEB_URL).hostname : undefined;
+  // Rasm va videolar (MinIO) ham shu port orqali: telefon Docker IP'siga yeta olmaydi.
+  // Buning uchun S3_PUBLIC_ENDPOINT shu sayt manzili bo'ladi (masalan http://192.168.0.193:5180).
+  // Host o'zgarmay o'tadi — imzolangan havola aynan shu manzil uchun imzolangan.
+  const storageProxy = Object.fromEntries(
+    [env.S3_BUCKET_ORIGINALS, env.S3_BUCKET_DERIVATIVES]
+      .filter((bucket): bucket is string => Boolean(bucket && env.S3_ENDPOINT))
+      .map((bucket) => [`/${bucket}/`, { target: env.S3_ENDPOINT, changeOrigin: false }]),
+  );
 
   return {
     envDir,
@@ -31,6 +39,7 @@ export default defineConfig(({ mode }) => {
       // Dev'da API bilan bir xil origin: refresh cookie (SameSite=Strict) muammosiz ishlaydi.
       proxy: {
         '/api': { target: apiTarget, changeOrigin: false },
+        ...storageProxy,
       },
     },
     preview: {

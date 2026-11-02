@@ -15,6 +15,7 @@ import { errorMessage } from '@/lib/error-message';
 import { roleKeys, rolesApi } from '../api/roles.api';
 import { RoleFormDialog } from '../components/RoleFormDialog';
 import { type Role, SUPER_ADMIN_KEY } from '../types/role.types';
+import { roleDescription, roleName } from '../lib/role-label';
 
 type DialogState = { type: 'form'; role?: Role } | { type: 'delete'; role: Role } | null;
 
@@ -102,8 +103,8 @@ function RoleCard({ role, onEdit, onDelete }: RoleCardProps) {
   return (
     <Card className="flex flex-col p-6 transition-shadow hover:shadow-lifted">
       <div className="flex items-start justify-between gap-3">
-        <h2 className="min-w-0 truncate font-display text-xl font-semibold tracking-tight">
-          {role.name}
+        <h2 className="min-w-0 font-display text-xl font-semibold tracking-tight break-words">
+          {roleName(role, t)}
         </h2>
         <Badge variant={isSuperAdmin ? 'gold' : role.isSystem ? 'default' : 'secondary'}>
           {t(role.isSystem ? 'roles.system' : 'roles.custom')}
@@ -111,21 +112,21 @@ function RoleCard({ role, onEdit, onDelete }: RoleCardProps) {
       </div>
 
       <p className="mt-2 line-clamp-2 min-h-[46px] text-sm leading-relaxed text-muted-foreground">
-        {role.description ?? t('roles.noDescription')}
+        {roleDescription(role, t) ?? t('roles.noDescription')}
       </p>
 
       <dl className="mt-5 grid grid-cols-2 gap-3">
         <div className="rounded-xl bg-muted/60 p-3">
           <dt className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
             <Users className="size-3.5 shrink-0" />
-            <span className="min-w-0 truncate">{t('roles.users')}</span>
+            <span className="min-w-0 leading-tight break-words">{t('roles.users')}</span>
           </dt>
           <dd className="tabular mt-1 text-xl font-bold">{role.usersCount}</dd>
         </div>
         <div className="rounded-xl bg-muted/60 p-3">
           <dt className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
             <KeyRound className="size-3.5 shrink-0" />
-            <span className="min-w-0 truncate">{t('roles.permissions')}</span>
+            <span className="min-w-0 leading-tight break-words">{t('roles.permissions')}</span>
           </dt>
           <dd className="tabular mt-1 text-xl font-bold">
             {isSuperAdmin ? t('roles.allPermissions') : role.permissions.length}

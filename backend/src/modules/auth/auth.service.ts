@@ -1,29 +1,17 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { SessionRevokeReason, UserStatus } from '@prisma/client';
-import { Redis } from 'ioredis';
 import { getRequestContext } from '@/common/context/request-context';
 import { PasswordService } from '@/common/crypto/password.service';
-import { randomToken } from '@/common/crypto/token.util';
 import { AppException } from '@/common/errors/app.exception';
-import { SYSTEM_ROLES } from '@/common/permissions/permission-catalog';
 import { AuthUser } from '@/common/types/auth-user';
-import { AppConfigService } from '@/config/app-config.service';
 import { PrismaService } from '@/infrastructure/prisma/prisma.service';
-import { REDIS_CLIENT } from '@/infrastructure/redis/redis.constants';
 import { AuditService } from '@/modules/audit/audit.service';
-import {
-  TWO_FACTOR_CHALLENGE_MAX_ATTEMPTS,
-  TWO_FACTOR_CHALLENGE_TTL_SECONDS,
-  redisKeys,
-} from './auth.constants';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
-import { TwoFactorLoginDto } from './dto/two-factor.dto';
 import { AuthContextService, CachedAuthUser } from './services/auth-context.service';
 import { LoginAttemptsService } from './services/login-attempts.service';
 import { IssuedSession, SessionsService } from './services/sessions.service';
 import { TokenService } from './services/token.service';
-import { TwoFactorService } from './services/two-factor.service';
 
 export interface AuthProfile {
   id: string;
@@ -33,11 +21,6 @@ export interface AuthProfile {
   role: { id: string; key: string; name: string };
   permissions: string[];
   mustChangePassword: boolean;
-  twoFactorEnabled: boolean;
-  /** Bu foydalanuvchi uchun 2FA majburiymi (SUPER_ADMIN + `SUPER_ADMIN_2FA_REQUIRED`). */
-  twoFactorRequired: boolean;
-  /** Majburiy 2FA hali ulanmagan — ulanmaguncha tizim cheklangan. */
-  mustSetupTwoFactor: boolean;
 }
 
 export interface AuthTokens {
@@ -47,38 +30,18 @@ export interface AuthTokens {
   session: IssuedSession;
 }
 
-export type LoginResult =
-  { requiresTwoFactor: true; challengeToken: string } | ({ requiresTwoFactor: false } & AuthTokens);
-
-interface TwoFactorChallenge {
-  userId: string;
-  email: string;
-  attempts: number;
-}
-
 const invalidCredentials = () =>
   AppException.unauthorized('INVALID_CREDENTIALS', "Email yoki parol noto'g'ri");
 
-/** `superAdminTwoFactorRequired` — `SUPER_ADMIN_2FA_REQUIRED` sozlamasi. */
-export const toAuthProfile = (
-  user: Omit<AuthUser, 'sessionId'>,
-  superAdminTwoFactorRequired: boolean,
-): AuthProfile => {
-  const twoFactorRequired =
-    superAdminTwoFactorRequired && user.roleKey === SYSTEM_ROLES.SUPER_ADMIN;
-  return {
-    id: user.id,
-    email: user.email,
-    fullName: user.fullName,
-    phone: user.phone,
-    role: { id: user.roleId, key: user.roleKey, name: user.roleName },
-    permissions: user.permissions,
-    mustChangePassword: user.mustChangePassword,
-    twoFactorEnabled: user.twoFactorEnabled,
-    twoFactorRequired,
-    mustSetupTwoFactor: twoFactorRequired && !user.twoFactorEnabled,
-  };
-};
+export const toAuthProfile = (user: Omit<AuthUser, 'sessionId'>): AuthProfile => ({
+  id: user.id,
+  email: user.email,
+  fullName: user.fullName,
+  phone: user.phone,
+  role: { id: user.roleId, key: user.roleKey, name: user.roleName },
+  permissions: user.permissions,
+  mustChangePassword: user.mustChangePassword,
+});
 
 @Injectable()
 export class AuthService {
@@ -88,18 +51,15 @@ export class AuthService {
     private readonly attempts: LoginAttemptsService,
     private readonly sessions: SessionsService,
     private readonly tokens: TokenService,
-    private readonly twoFactor: TwoFactorService,
     private readonly authContext: AuthContextService,
     private readonly audit: AuditService,
-    private readonly config: AppConfigService,
-    @Inject(REDIS_CLIENT) private readonly redis: Redis,
   ) {}
 
   profileOf(user: Omit<AuthUser, 'sessionId'>): AuthProfile {
-    return toAuthProfile(user, this.config.auth.superAdminTwoFactorRequired);
+    return toAuthProfile(user);
   }
 
-  async login(dto: LoginDto): Promise<LoginResult> {
+  async login(dto: LoginDto): Promise<AuthTokens> {
     const { email, password } = dto;
     await this.attempts.assertNotLocked(email);
 
@@ -139,55 +99,8 @@ export class AuthService {
       });
     }
 
-    if (user.twoFactorEnabled) {
-      // Parol to'g'ri, lekin urinishlar hisobi faqat 2FA ham o'tgach tozalanadi.
-      const challengeToken = randomToken(32);
-      const challenge: TwoFactorChallenge = { userId: user.id, email, attempts: 0 };
-      await this.redis.set(
-        redisKeys.twoFactorChallenge(challengeToken),
-        JSON.stringify(challenge),
-        'EX',
-        TWO_FACTOR_CHALLENGE_TTL_SECONDS,
-      );
-      return { requiresTwoFactor: true, challengeToken };
-    }
-
     await this.attempts.reset(email);
-    return { requiresTwoFactor: false, ...(await this.completeLogin(user.id, email)) };
-  }
-
-  async verifyTwoFactorLogin(dto: TwoFactorLoginDto): Promise<AuthTokens> {
-    const key = redisKeys.twoFactorChallenge(dto.challengeToken);
-    const raw = await this.redis.get(key);
-    if (!raw) {
-      throw AppException.unauthorized(
-        'TWO_FACTOR_CHALLENGE_EXPIRED',
-        'Tasdiqlash muddati tugadi. Qaytadan kiring',
-      );
-    }
-    const challenge = JSON.parse(raw) as TwoFactorChallenge;
-    await this.attempts.assertNotLocked(challenge.email);
-
-    if (!(await this.twoFactor.verifyLoginCode(challenge.userId, dto.code))) {
-      const attempts = challenge.attempts + 1;
-      if (attempts >= TWO_FACTOR_CHALLENGE_MAX_ATTEMPTS) {
-        await this.redis.del(key);
-      } else {
-        await this.redis.set(key, JSON.stringify({ ...challenge, attempts }), 'KEEPTTL');
-      }
-      await this.audit.log({
-        action: 'auth.login_failed',
-        resource: 'auth',
-        after: { reason: 'invalid_2fa_code' },
-        actor: { id: challenge.userId, email: challenge.email },
-      });
-      await this.attempts.registerFailure(challenge.email);
-      throw AppException.unauthorized('INVALID_2FA_CODE', "Tasdiqlash kodi noto'g'ri");
-    }
-
-    await this.redis.del(key);
-    await this.attempts.reset(challenge.email);
-    return this.completeLogin(challenge.userId, challenge.email);
+    return this.completeLogin(user.id, email);
   }
 
   async refresh(rawRefreshToken: string | undefined): Promise<AuthTokens> {
@@ -254,8 +167,8 @@ export class AuthService {
   }
 
   /**
-   * Kimligi tasdiqlangan foydalanuvchiga sessiya ochadi. Parol va 2FA tekshiruvi
-   * chaqiruvchining zimmasida (`login`, `verifyTwoFactorLogin`, tezkor kirish).
+   * Kimligi tasdiqlangan foydalanuvchiga sessiya ochadi. Tekshiruv chaqiruvchining
+   * zimmasida (`login`, tezkor kirish, Telegram).
    */
   async completeLogin(
     userId: string,

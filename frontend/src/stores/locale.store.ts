@@ -4,6 +4,7 @@ import { persist } from 'zustand/middleware';
 export const LANGUAGES = ['uz', 'ru'] as const;
 export type Language = (typeof LANGUAGES)[number];
 export const DEFAULT_LANGUAGE: Language = 'uz';
+export const LOCALE_STORAGE_KEY = 'gavhar-locale';
 
 interface LocaleState {
   language: Language;
@@ -12,6 +13,6 @@ interface LocaleState {
 
 export const useLocaleStore = create<LocaleState>()(
   persist((set) => ({ language: DEFAULT_LANGUAGE, setLanguage: (language) => set({ language }) }), {
-    name: 'gavhar-locale',
+    name: LOCALE_STORAGE_KEY,
   }),
 );

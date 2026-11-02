@@ -16,6 +16,7 @@ import { switchRole, useDevLogin } from '@/features/auth/api/dev-login.api';
 import { logoutSession } from '@/lib/auth-session';
 import { errorMessage } from '@/lib/error-message';
 import { useAuthStore } from '@/stores/auth.store';
+import { roleName } from '@/features/roles/lib/role-label';
 
 export function UserMenu() {
   const { t } = useTranslation();
@@ -49,7 +50,9 @@ export function UserMenu() {
         <Avatar name={user.fullName} size="sm" />
         <span className="hidden min-w-0 flex-col text-left leading-tight sm:flex">
           <span className="max-w-40 truncate text-sm font-semibold">{user.fullName}</span>
-          <span className="max-w-40 truncate text-xs text-muted-foreground">{user.role.name}</span>
+          <span className="max-w-40 truncate text-xs text-muted-foreground">
+            {roleName(user.role, t)}
+          </span>
         </span>
         <ChevronDown className="hidden size-4 text-muted-foreground sm:block" />
       </DropdownMenuTrigger>

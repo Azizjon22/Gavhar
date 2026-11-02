@@ -52,6 +52,7 @@ import {
 } from '../lib/period';
 import type { WeddingScope } from '../api/finance.api';
 import type { Expense, FinanceEvent } from '../types/finance.types';
+import { seededName, systemNote } from '@/lib/seeded-names';
 
 const EXPENSES_PER_PAGE = 10;
 const WEDDINGS_PER_PAGE = 15;
@@ -326,7 +327,7 @@ export function FinancePage() {
               {formatDate(expense.date)}
             </p>
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
-              {expense.category.name}
+              {seededName(expense.category.name)}
               {expense.fromShopping && (
                 <Badge variant="secondary" className="gap-1">
                   <ShoppingBasket className="size-3" />
@@ -338,7 +339,7 @@ export function FinancePage() {
               <p className="text-xs text-muted-foreground">
                 {expense.event
                   ? `№ ${expense.event.number} · ${expense.event.title}${expense.note && !expense.fromShopping ? ` — ${expense.note}` : ''}`
-                  : expense.note}
+                  : expense.note && systemNote(expense.note)}
               </p>
             )}
           </div>
@@ -643,7 +644,9 @@ export function FinancePage() {
                       {summary.expensesByCategory.map((category) => (
                         <li key={category.id}>
                           <div className="flex justify-between gap-3 text-sm">
-                            <span className="min-w-0 truncate font-medium">{category.name}</span>
+                            <span className="min-w-0 truncate font-medium">
+                              {seededName(category.name)}
+                            </span>
                             <span className="tabular font-semibold whitespace-nowrap">
                               {formatAmount(category.amount)}
                             </span>

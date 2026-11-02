@@ -4,7 +4,7 @@ import { Paginated } from '@/common/dto/pagination.dto';
 import { AppException } from '@/common/errors/app.exception';
 import { AuthUser } from '@/common/types/auth-user';
 import { localDate, toDbDate } from '@/common/utils/app-date.util';
-import { Money, ZERO, money, moneyString, roundMoney } from '@/common/utils/money.util';
+import { Money, ZERO, money, moneyString } from '@/common/utils/money.util';
 import { AppConfigService } from '@/config/app-config.service';
 import { PrismaService } from '@/infrastructure/prisma/prisma.service';
 import { AuditService } from '@/modules/audit/audit.service';
@@ -61,7 +61,8 @@ const packageAmountForGuests = (
   if (baseGuests <= 0) {
     throw AppException.badRequest('MENU_PACKAGE_INVALID', 'Paket mehmonlar soni noto‘g‘ri');
   }
-  return roundMoney(basePrice.mul(guestCount).div(baseGuests));
+  // Butun so'm: to'lov maydoni tiyin qabul qilmaydi, aks holda qarz hech qachon yopilmaydi.
+  return basePrice.mul(guestCount).div(baseGuests).toDecimalPlaces(0, Prisma.Decimal.ROUND_HALF_UP);
 };
 
 const summaryView = (event: EventSummary) => {
@@ -314,20 +315,22 @@ export class EventsService {
             sortOrder: index,
           }));
     const totalAmount = packageAmount.add(extrasSum(extras));
-    if (totalAmount.lt(before.paidAmount)) {
-      throw AppException.conflict(
-        'TOTAL_BELOW_PAID',
-        "Yangi jami allaqachon to'langan summadan kam — avval ortiqcha pulni qaytaring",
-        {
-          paidAmount: moneyString(before.paidAmount),
-          totalAmount: moneyString(totalAmount),
-        },
-      );
-    }
     if (scheduleChanged) await this.assertHallFree(hallId, startAt, endAt, id);
 
     const event = await this.guardOverlap(() =>
       this.prisma.$transaction(async (tx) => {
+        // Bir vaqtda kiritilgan to'lov bilan navbatga turadi — jami olingan puldan kam bo'lmaydi.
+        const { paidAmount } = await this.lockEvent(tx, id);
+        if (totalAmount.lt(paidAmount)) {
+          throw AppException.conflict(
+            'TOTAL_BELOW_PAID',
+            "Yangi jami allaqachon to'langan summadan kam — avval ortiqcha pulni qaytaring",
+            {
+              paidAmount: moneyString(paidAmount),
+              totalAmount: moneyString(totalAmount),
+            },
+          );
+        }
         if (dto.extras !== undefined) await this.replaceExtras(tx, id, extras);
         const updated = await tx.event.update({
           where: { id },

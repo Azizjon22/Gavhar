@@ -8,20 +8,6 @@ export const loginSchema = z.object({
 });
 export type LoginValues = z.infer<typeof loginSchema>;
 
-/** Login paytida: 6 xonali kod yoki zaxira kod (XXXXX-XXXXX). */
-export const loginCodeSchema = z.object({
-  code: z.string().trim().min(6, 'validation.code').max(20, 'validation.code'),
-});
-export type LoginCodeValues = z.infer<typeof loginCodeSchema>;
-
-export const totpCodeSchema = z.object({
-  code: z
-    .string()
-    .trim()
-    .regex(/^\d{6}$/, 'validation.totp'),
-});
-export type TotpCodeValues = z.infer<typeof totpCodeSchema>;
-
 export const changePasswordSchema = z
   .object({
     currentPassword: z.string().min(1, 'validation.required'),
@@ -37,9 +23,3 @@ export const changePasswordSchema = z
     message: 'validation.passwordSame',
   });
 export type ChangePasswordValues = z.infer<typeof changePasswordSchema>;
-
-export const disableTwoFactorSchema = z.object({
-  password: z.string().min(1, 'validation.required'),
-  code: z.string().trim().min(6, 'validation.code').max(20, 'validation.code'),
-});
-export type DisableTwoFactorValues = z.infer<typeof disableTwoFactorSchema>;

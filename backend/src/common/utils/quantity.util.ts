@@ -1,5 +1,6 @@
 import { Prisma, WarehouseUnit } from '@prisma/client';
 import { AppException } from '@/common/errors/app.exception';
+import { Lang } from './lang.util';
 
 /** Donalab sanaladigan birliklar — kasr miqdor qabul qilinmaydi. */
 export const WHOLE_UNITS: ReadonlySet<WarehouseUnit> = new Set<WarehouseUnit>([
@@ -17,6 +18,18 @@ export const UNIT_LABELS: Record<WarehouseUnit, string> = {
   BOX: 'quti',
   SET: 'to‘plam',
 };
+
+const UNIT_LABELS_RU: Record<WarehouseUnit, string> = {
+  PIECE: 'шт',
+  KG: 'кг',
+  LITER: 'л',
+  PACK: 'уп.',
+  BOX: 'кор.',
+  SET: 'компл.',
+};
+
+export const unitLabel = (unit: WarehouseUnit, lang: Lang = 'uz'): string =>
+  (lang === 'ru' ? UNIT_LABELS_RU : UNIT_LABELS)[unit];
 
 /** Miqdor ortiqcha nollarsiz satr ko'rinishida uzatiladi: "12.5", "300". */
 export const quantityString = (value: Prisma.Decimal): string => value.toString();

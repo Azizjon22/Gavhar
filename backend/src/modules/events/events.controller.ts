@@ -20,6 +20,7 @@ import { Permissions } from '@/common/decorators/permissions.decorator';
 import { AppException } from '@/common/errors/app.exception';
 import { SYSTEM_ROLES } from '@/common/permissions/permission-catalog';
 import { AuthUser } from '@/common/types/auth-user';
+import { toLang } from '@/common/utils/lang.util';
 import { PdfService } from '@/infrastructure/pdf/pdf.service';
 import {
   CalendarQueryDto,
@@ -29,7 +30,7 @@ import {
   ListEventsDto,
   UpdateEventDto,
 } from './dto/event.dto';
-import { EventMoneyInterceptor } from './event-money.interceptor';
+import { EventMoneyInterceptor, canSeeMoney } from './event-money.interceptor';
 import { EventsService } from './events.service';
 import { buildContract, buildReceipt } from './pdf/event-documents';
 
@@ -44,6 +45,16 @@ const pdfFile = (buffer: Buffer, filename: string) =>
  * 1- va 2-ovqat kelin-kuyov bilan kelishiladi — uni faqat SUPER_ADMIN belgilaydi.
  * Boshqa rol bu maydonlarni yuborsa (bo'shatish uchun ham), so'rov rad etiladi.
  */
+/** Pulni ko'rmaydigan rol narxga ta'sir qilolmaydi: summa va opsiyalar e'tiborsiz qoldiriladi. */
+function withoutPriceInput<T extends { packageAmount?: string; extras?: unknown }>(
+  dto: T,
+  actor: AuthUser,
+): T {
+  if (canSeeMoney(actor)) return dto;
+  const { packageAmount: _packageAmount, extras: _extras, ...rest } = dto;
+  return rest as T;
+}
+
 function assertCanSetDishes(
   dto: { firstDish?: string | null; secondDish?: string | null },
   actor: AuthUser,
@@ -88,7 +99,7 @@ export class EventsController {
   @ApiOperation({ summary: 'Yangi bron (narx tanlangan menyu paketidan olinadi)' })
   create(@Body() dto: CreateEventDto, @CurrentUser() actor: AuthUser) {
     assertCanSetDishes(dto, actor);
-    return this.eventsService.create(dto);
+    return this.eventsService.create(withoutPriceInput(dto, actor));
   }
 
   @Get(':id')
@@ -107,7 +118,7 @@ export class EventsController {
     @CurrentUser() actor: AuthUser,
   ) {
     assertCanSetDishes(dto, actor);
-    return this.eventsService.update(id, dto);
+    return this.eventsService.update(id, withoutPriceInput(dto, actor));
   }
 
   @Delete(':id')
@@ -180,9 +191,15 @@ export class EventsController {
   @Header('Cache-Control', 'no-store')
   @ApiProduces('application/pdf')
   @ApiOperation({ summary: 'Shartnoma (PDF)' })
-  async contract(@Param('id', ParseUUIDPipe) id: string): Promise<StreamableFile> {
+  async contract(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('lang') lang?: string,
+  ): Promise<StreamableFile> {
     const event = await this.eventsService.findDetail(id);
-    return pdfFile(await this.pdf.render(buildContract(event)), `shartnoma-${event.number}.pdf`);
+    return pdfFile(
+      await this.pdf.render(buildContract(event, toLang(lang))),
+      `shartnoma-${event.number}.pdf`,
+    );
   }
 
   @Get(':id/payments/:paymentId/receipt')
@@ -193,12 +210,13 @@ export class EventsController {
   async receipt(
     @Param('id', ParseUUIDPipe) id: string,
     @Param('paymentId', ParseUUIDPipe) paymentId: string,
+    @Query('lang') lang?: string,
   ): Promise<StreamableFile> {
     const event = await this.eventsService.findDetail(id);
     const payment = event.payments.find((item) => item.id === paymentId);
     if (!payment) throw AppException.notFound('PAYMENT_NOT_FOUND', "To'lov topilmadi");
     return pdfFile(
-      await this.pdf.render(buildReceipt(event, payment)),
+      await this.pdf.render(buildReceipt(event, payment, toLang(lang))),
       `kvitansiya-${event.number}.pdf`,
     );
   }

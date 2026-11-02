@@ -8,19 +8,17 @@ import { RateLimitGuard } from '@/common/guards/rate-limit.guard';
 import { AuthService } from './auth.service';
 import { AuthController } from './controllers/auth.controller';
 import { SessionsController } from './controllers/sessions.controller';
-import { TwoFactorController } from './controllers/two-factor.controller';
 import { AuthContextService } from './services/auth-context.service';
 import { AuthCookieService } from './services/auth-cookie.service';
 import { DevLoginService } from './services/dev-login.service';
 import { LoginAttemptsService } from './services/login-attempts.service';
 import { SessionsService } from './services/sessions.service';
 import { TokenService } from './services/token.service';
-import { TwoFactorService } from './services/two-factor.service';
 
 @Global()
 @Module({
   imports: [JwtModule.register({})],
-  controllers: [AuthController, TwoFactorController, SessionsController],
+  controllers: [AuthController, SessionsController],
   providers: [
     AuthService,
     AuthContextService,
@@ -29,7 +27,6 @@ import { TwoFactorService } from './services/two-factor.service';
     LoginAttemptsService,
     SessionsService,
     TokenService,
-    TwoFactorService,
     RateLimitGuard,
     CsrfGuard,
     // Tartib muhim: avval kimligi aniqlanadi, keyin ruxsati tekshiriladi.
@@ -42,7 +39,6 @@ import { TwoFactorService } from './services/two-factor.service';
     AuthContextService,
     LoginAttemptsService,
     SessionsService,
-    TwoFactorService,
     RateLimitGuard,
   ],
 })

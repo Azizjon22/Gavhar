@@ -21,9 +21,6 @@ const session: AuthSession = {
     role: { id: 'r0', key: 'SUPER_ADMIN', name: 'Super admin' },
     permissions: [],
     mustChangePassword: false,
-    twoFactorEnabled: true,
-    twoFactorRequired: false,
-    mustSetupTwoFactor: false,
   },
 };
 

@@ -8,7 +8,6 @@ import { AccountCard } from '../components/AccountCard';
 import { BrandCard } from '@/features/settings/components/BrandCard';
 import { PasswordCard } from '../components/PasswordCard';
 import { SessionsCard } from '../components/SessionsCard';
-import { TwoFactorCard } from '../components/TwoFactorCard';
 import { TelegramCard } from '@/features/telegram/components/TelegramCard';
 
 const TABS = [
@@ -56,9 +55,8 @@ export function ProfilePage() {
           </div>
         </TabsContent>
         <TabsContent value="security">
-          <div className="grid items-start gap-6 xl:grid-cols-2">
+          <div className="max-w-2xl">
             <PasswordCard />
-            <TwoFactorCard user={user} />
           </div>
         </TabsContent>
         <TabsContent value="sessions">

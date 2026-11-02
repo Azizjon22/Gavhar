@@ -47,7 +47,6 @@ export class AuthContextService {
           ? [...ALL_PERMISSION_KEYS]
           : user.role.permissions.map((rp) => rp.permission.key).sort(),
       mustChangePassword: user.mustChangePassword,
-      twoFactorEnabled: user.twoFactorEnabled,
       status: user.status,
     };
 

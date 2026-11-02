@@ -5,13 +5,14 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Patch,
   Post,
   Req,
   Res,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { IsString, MaxLength, MinLength } from 'class-validator';
+import { IsIn, IsString, MaxLength, MinLength } from 'class-validator';
 import { Request, Response } from 'express';
 import { AllowRestricted } from '@/common/decorators/allow-restricted.decorator';
 import { CurrentUser } from '@/common/decorators/current-user.decorator';
@@ -19,9 +20,15 @@ import { Public } from '@/common/decorators/public.decorator';
 import { RateLimit } from '@/common/decorators/rate-limit.decorator';
 import { RateLimitGuard } from '@/common/guards/rate-limit.guard';
 import { AuthUser } from '@/common/types/auth-user';
+import { Lang } from '@/common/utils/lang.util';
 import { AuthService } from '@/modules/auth/auth.service';
 import { AuthCookieService } from '@/modules/auth/services/auth-cookie.service';
 import { TelegramService } from './telegram.service';
+
+export class SetLanguageDto {
+  @IsIn(['uz', 'ru'])
+  language: Lang;
+}
 
 export class TelegramAuthDto {
   /** Telegram.WebApp.initData — Telegram imzolagan satr. */
@@ -42,6 +49,14 @@ export class TelegramController {
   @ApiOperation({ summary: 'Bot sozlanganmi va hisobim ulanganmi' })
   status(@CurrentUser() actor: AuthUser) {
     return this.telegram.status(actor);
+  }
+
+  @Patch('language')
+  @AllowRestricted()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Veb-ilova tili: bot xabarlari shu tilga o‘tadi' })
+  async setLanguage(@Body() dto: SetLanguageDto, @CurrentUser() actor: AuthUser): Promise<void> {
+    await this.telegram.setLanguage(actor, dto.language);
   }
 
   @Post('link')
@@ -93,6 +108,6 @@ export class TelegramAuthController {
       'auth.telegram_login',
     );
     this.cookies.setRefreshToken(res, session.refreshToken, session.expiresAt);
-    return { requiresTwoFactor: false, ...body, csrfToken: this.cookies.issueCsrfToken(req, res) };
+    return { ...body, csrfToken: this.cookies.issueCsrfToken(req, res) };
   }
 }

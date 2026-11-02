@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { ProductCategory, WarehouseUnit } from '@/features/warehouse/types/warehouse.types';
 import { cn } from '@/lib/utils';
 import { categoryCover } from '../lib/kitchen';
+import { seededName } from '@/lib/seeded-names';
 
 interface Props {
   name: string;
@@ -45,7 +46,7 @@ export function ProductTile({
       <button
         type="button"
         onClick={onPick}
-        aria-label={t('kitchen.builder.pick', { name })}
+        aria-label={t('kitchen.builder.pick', { name: seededName(name) })}
         className="relative block aspect-[4/3] w-full cursor-pointer overflow-hidden bg-muted text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset"
       >
         <img
@@ -67,7 +68,7 @@ export function ProductTile({
         )}
         <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-1.5 p-2">
           <span className="min-w-0 truncate text-sm font-semibold text-white drop-shadow">
-            {name}
+            {seededName(name)}
           </span>
           <span className="shrink-0 rounded-full bg-black/45 px-1.5 py-0.5 text-[10px] text-white/90 backdrop-blur-sm">
             {t(`warehouse.unit.${unit}`)}

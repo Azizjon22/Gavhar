@@ -118,7 +118,11 @@ export function AuditLogPage() {
       {
         id: 'action',
         header: t('audit.columns.action'),
-        cell: (log) => <Badge variant={actionVariant(log.action)}>{actionLabel(log.action)}</Badge>,
+        cell: (log) => (
+          <Badge variant={actionVariant(log.action)} className="whitespace-normal">
+            {actionLabel(log.action)}
+          </Badge>
+        ),
       },
       {
         id: 'ip',

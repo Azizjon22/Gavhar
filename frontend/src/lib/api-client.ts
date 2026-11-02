@@ -13,8 +13,8 @@ import type { ApiSuccess, Paginated } from '@/types/api';
 type RetriableConfig = InternalAxiosRequestConfig & { _retried?: boolean };
 
 /** Bu endpointlar o'zi sessiyani boshqaradi — 401 bo'lsa qayta urinilmaydi. */
-const AUTH_FLOW_PATHS = ['/auth/login', '/auth/2fa/verify', '/auth/refresh', '/auth/logout'];
-const RESTRICTION_CODES = new Set(['PASSWORD_CHANGE_REQUIRED', 'TWO_FACTOR_SETUP_REQUIRED']);
+const AUTH_FLOW_PATHS = ['/auth/login', '/auth/refresh', '/auth/logout'];
+const RESTRICTION_CODES = new Set(['PASSWORD_CHANGE_REQUIRED']);
 
 const isAuthFlow = (url: string | undefined): boolean =>
   AUTH_FLOW_PATHS.some((path) => url?.startsWith(path));

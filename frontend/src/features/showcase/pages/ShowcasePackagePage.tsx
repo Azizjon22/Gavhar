@@ -253,7 +253,7 @@ export function ShowcasePackagePage() {
 
       <main className="showcase-root relative">
         {/* ── Muqova ─────────────────────────────────────────────────────── */}
-        <section className="relative isolate flex min-h-dvh items-end overflow-hidden">
+        <section className="relative isolate flex min-h-dvh items-end overflow-clip">
           <PackageCoverArt
             key={pkg.id}
             src={packageCover(pkg, dishes)}

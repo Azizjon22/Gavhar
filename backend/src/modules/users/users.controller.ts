@@ -75,16 +75,6 @@ export class UsersController {
     await this.usersService.resetPassword(id, dto, actor);
   }
 
-  @Post(':id/reset-2fa')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: "2FA ni tiklash (qurilma yo'qolganda)" })
-  async resetTwoFactor(
-    @Param('id', ParseUUIDPipe) id: string,
-    @CurrentUser() actor: AuthUser,
-  ): Promise<void> {
-    await this.usersService.resetTwoFactor(id, actor);
-  }
-
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: "Foydalanuvchini o'chirish (soft delete)" })

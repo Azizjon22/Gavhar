@@ -203,6 +203,9 @@ function Financials({ data }: { data: NonNullable<Overview['monthlyFinancials']>
             </dd>
           </div>
         </dl>
+        <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+          {t('dashboard.month.scopeHint')}
+        </p>
       </CardContent>
     </Card>
   );

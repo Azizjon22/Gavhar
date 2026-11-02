@@ -7,7 +7,6 @@ const validEnv = {
   REDIS_URL: 'redis://:pw@localhost:6380/0',
   JWT_ACCESS_SECRET: 'a'.repeat(48),
   PASSWORD_PEPPER: 'b'.repeat(48),
-  ENCRYPTION_KEY: 'c'.repeat(64),
   COOKIE_SECURE: 'false',
   S3_ENDPOINT: 'http://localhost:9010',
   S3_PUBLIC_ENDPOINT: 'http://localhost:9010',
@@ -38,10 +37,6 @@ describe('validateEnv', () => {
 
     expect(act).toThrow(/JWT_ACCESS_SECRET/);
     expect(act).not.toThrow(/qisqa-sir/);
-  });
-
-  it("noto'g'ri ENCRYPTION_KEY ni rad etadi", () => {
-    expect(() => validateEnv({ ...validEnv, ENCRYPTION_KEY: 'zz' })).toThrow(/ENCRYPTION_KEY/);
   });
 
   it('Telegram: token bo‘lmasa bot o‘chiq; bo‘sh manzil berilmagan hisoblanadi; vaqtlar tekshiriladi', () => {

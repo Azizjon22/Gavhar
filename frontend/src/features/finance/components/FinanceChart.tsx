@@ -54,11 +54,11 @@ export function FinanceChart({ series, period, today }: FinanceChartProps) {
                       )}
                     >
                       <span
-                        className="w-full max-w-6 rounded-t-[3px] bg-primary transition-[height] duration-500"
+                        className="w-full max-w-6 rounded-t-[3px] bg-income transition-[height] duration-500"
                         style={{ height: height(income, max) }}
                       />
                       <span
-                        className="w-full max-w-6 rounded-t-[3px] bg-gold transition-[height] duration-500"
+                        className="w-full max-w-6 rounded-t-[3px] bg-expense transition-[height] duration-500"
                         style={{ height: height(expense, max) }}
                       />
                     </button>
@@ -99,11 +99,11 @@ export function FinanceChart({ series, period, today }: FinanceChartProps) {
       </ul>
       <ul className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted-foreground">
         <li className="flex items-center gap-2">
-          <span className="size-2.5 rounded-sm bg-primary" />
+          <span className="size-2.5 rounded-sm bg-income" />
           {t('finance.income')}
         </li>
         <li className="flex items-center gap-2">
-          <span className="size-2.5 rounded-sm bg-gold" />
+          <span className="size-2.5 rounded-sm bg-expense" />
           {t('finance.expenses')}
         </li>
         <li className="tabular ml-auto">

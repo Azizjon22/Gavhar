@@ -39,6 +39,10 @@
   --gold-dark: #b8862f;
   --emerald-brand: #0f4c3a;
 
+  /* Grafiklar: tushum va xarajat har doim bir-biridan ajralib tursin. */
+  --income: #0f4c3a;
+  --expense: #d4664f;
+
   --sidebar: #0f4c3a;
   --sidebar-deep: #0a3729;
   --sidebar-foreground: #ece7d9;
@@ -71,6 +75,9 @@
   --border: #1e2f29;
   --input: #2a4038;
   --ring: #c9a24b;
+
+  --income: #c9a24b;
+  --expense: #e47c62;
 
   --sidebar: #0a1814;
   --sidebar-deep: #07100d;
@@ -107,6 +114,8 @@
   --color-gold-light: var(--gold-light);
   --color-gold-dark: var(--gold-dark);
   --color-emerald-brand: var(--emerald-brand);
+  --color-income: var(--income);
+  --color-expense: var(--expense);
 
   --color-sidebar: var(--sidebar);
   --color-sidebar-deep: var(--sidebar-deep);
@@ -184,6 +193,9 @@
     }
     @media (min-width: 3000px) {
       font-size: 137.5%;
+    }
+    @media (min-width: 3600px) {
+      font-size: 175%;
     }
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -271,6 +283,13 @@
   }
   to {
     transform: translateX(400%);
+  }
+}
+
+/* Eski Android WebView (Telegram ichida) `dvh` ni bilmaydi. */
+@supports not (height: 100dvh) {
+  .min-h-dvh {
+    min-height: 100vh;
   }
 }
 

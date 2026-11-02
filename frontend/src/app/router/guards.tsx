@@ -3,12 +3,12 @@ import { FullPageLoader } from '@/components/shared/FullPageLoader';
 import { ForbiddenPage } from '@/components/shared/StatusPages';
 import type { AuthProfile } from '@/features/auth/types/auth.types';
 import { hasPermissions, isSuperAdmin, useAuthStore } from '@/stores/auth.store';
+import { isMiniAppSession } from '@/features/telegram/lib/web-app';
 import { ROUTES } from './paths';
 
 /** Hisob cheklangan bo'lsa, foydalanuvchi qaysi sahifada bo'lishi shart. */
 export const requiredSetupPath = (user: AuthProfile): string | null => {
   if (user.mustChangePassword) return ROUTES.setupPassword;
-  if (user.mustSetupTwoFactor) return ROUTES.setupTwoFactor;
   return null;
 };
 
@@ -25,13 +25,12 @@ export function RequireAuth() {
 
   if (status === 'loading') return <FullPageLoader />;
   if (status === 'unauthenticated') {
-    return (
-      <Navigate
-        to={ROUTES.login}
-        replace
-        state={{ from: `${location.pathname}${location.search}` }}
-      />
-    );
+    const from = `${location.pathname}${location.search}`;
+    // Telegram ichida sessiya tugasa — parol so'ramasdan qaytadan kiritiladi.
+    if (isMiniAppSession()) {
+      return <Navigate to={`${ROUTES.telegramApp}?next=${encodeURIComponent(from)}`} replace />;
+    }
+    return <Navigate to={ROUTES.login} replace state={{ from }} />;
   }
   return <Outlet />;
 }
@@ -49,7 +48,7 @@ export function GuestOnly() {
   return <Outlet />;
 }
 
-/** Asosiy tizim: parol almashtirilmagan yoki 2FA ulanmagan bo'lsa kirib bo'lmaydi. */
+/** Asosiy tizim: parol almashtirilmagan bo'lsa kirib bo'lmaydi. */
 export function RequireUnrestricted() {
   const user = useAuthStore((state) => state.user);
   if (!user) return null;

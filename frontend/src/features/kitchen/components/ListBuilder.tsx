@@ -62,6 +62,7 @@ import {
 import { ProductCategoryIcon } from './ProductCategoryIcon';
 import { CategoryCover, ProductTile } from './ProductTile';
 import { QuantityStepper } from './QuantityStepper';
+import { matchesName, seededName } from '@/lib/seeded-names';
 
 /**
  * Oshpaz ro'yxatni taom bo'yicha yozadi — hech narsa esdan chiqmasin. Bu bo'linish
@@ -136,7 +137,7 @@ export function ListBuilder({ catalog, events, previous, initialEventId, onSent 
   const products = catalog.filter(
     (item) =>
       (section === 'ALL' || (item.productCategory ?? 'OTHER') === section) &&
-      (needle === '' || item.name.toLowerCase().includes(needle)),
+      (needle === '' || matchesName(item.name, needle)),
   );
   const browsing = section === 'ALL' && needle === '';
   const sections = PRODUCT_CATEGORIES.filter((category) =>
@@ -664,7 +665,7 @@ export function ListBuilder({ catalog, events, previous, initialEventId, onSent 
                     key={line.name}
                     className="tabular inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary dark:text-gold-light"
                   >
-                    {line.name} ·{' '}
+                    {seededName(line.name)} ·{' '}
                     {toInput(totalOf(line), line.unit, modeOf(line.name, line.category))}{' '}
                     {unitLabel(line)}
                     <button
@@ -759,7 +760,7 @@ export function ListBuilder({ catalog, events, previous, initialEventId, onSent 
                 <li key={line.name} className="py-2.5">
                   <div className="flex items-center gap-2">
                     <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-                      {line.name}
+                      {seededName(line.name)}
                     </span>
                     <span className="tabular shrink-0 text-sm font-bold">
                       {toInput(totalOf(line), line.unit, mode)} {unitLabel(line)}

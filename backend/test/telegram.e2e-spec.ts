@@ -148,6 +148,38 @@ describe('Telegram bot va Mini App (e2e)', () => {
     );
   });
 
+  it('til: bot foydalanuvchi veb-ilovada tanlagan tilda yozadi; ulanmaganga Telegram tilida', async () => {
+    await bot.handleMessage({
+      message_id: 1,
+      chat: { id: 900, type: 'private' },
+      from: { language_code: 'ru' },
+      text: '/toylar',
+    });
+    expect(textOf(fake.calls.at(-1))).toContain('Сначала подключите бота');
+
+    await link(admin, 111);
+    await say(111, '/ombor');
+    expect(textOf(fake.calls.at(-1))).toContain('Omborda kam qolgan mahsulot yo');
+
+    await t
+      .http()
+      .patch('/api/v1/telegram/language')
+      .set(admin.auth)
+      .send({ language: 'ru' })
+      .expect(204);
+    await say(111, '/ombor');
+    expect(textOf(fake.calls.at(-1))).toBe('Товаров на исходе нет. ✅');
+    const menu = fake.calls.filter((call) => call.method === 'setMyCommands').at(-1);
+    expect(JSON.stringify(menu?.body.commands)).toContain('Ближайшие свадьбы');
+
+    await t
+      .http()
+      .patch('/api/v1/telegram/language')
+      .set(admin.auth)
+      .send({ language: 'en' })
+      .expect(400);
+  });
+
   it('bozorlik: yangi ro‘yxat super adminga, yuborilgani xaridchiga, xarid hisoboti — narxlar bilan', async () => {
     const cook = await t.createActiveUser(admin, {
       email: 'oshpaz@gavhar.test',

@@ -56,10 +56,7 @@ export class AppConfigService {
       accessTtlSeconds: this.get('JWT_ACCESS_TTL_MINUTES') * 60,
       refreshTtlSeconds: this.get('REFRESH_TOKEN_TTL_DAYS') * 24 * 60 * 60,
       passwordPepper: this.get('PASSWORD_PEPPER'),
-      encryptionKey: Buffer.from(this.get('ENCRYPTION_KEY'), 'hex'),
       cookieSecure: this.get('COOKIE_SECURE'),
-      // Parolsiz kirish yoqilgan paytda majburiy 2FA ma'nosiz — sinov hisobi cheklanib qolmasin.
-      superAdminTwoFactorRequired: this.get('SUPER_ADMIN_2FA_REQUIRED') && !devLoginEnabled,
       devLoginEnabled,
     } as const;
   }

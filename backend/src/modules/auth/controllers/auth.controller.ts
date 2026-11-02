@@ -23,7 +23,6 @@ import { AuthService, AuthTokens } from '../auth.service';
 import { ChangePasswordDto } from '../dto/change-password.dto';
 import { DevLoginDto } from '../dto/dev-login.dto';
 import { LoginDto } from '../dto/login.dto';
-import { TwoFactorLoginDto } from '../dto/two-factor.dto';
 import { AuthCookieService } from '../services/auth-cookie.service';
 import { DevLoginService } from '../services/dev-login.service';
 
@@ -47,23 +46,8 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const result = await this.authService.login(dto);
-    if (result.requiresTwoFactor) return result;
-    return { requiresTwoFactor: false, ...this.respondWithTokens(req, res, result) };
-  }
-
-  @Public()
-  @Post('2fa/verify')
-  @HttpCode(HttpStatus.OK)
-  @RateLimit({ name: 'login-2fa', limit: 10, windowSeconds: 60 })
-  @ApiOperation({ summary: 'Kirishning ikkinchi bosqichi: TOTP yoki zaxira kod' })
-  async verifyTwoFactor(
-    @Body() dto: TwoFactorLoginDto,
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
-  ) {
-    const tokens = await this.authService.verifyTwoFactorLogin(dto);
-    return { requiresTwoFactor: false, ...this.respondWithTokens(req, res, tokens) };
+    const tokens = await this.authService.login(dto);
+    return this.respondWithTokens(req, res, tokens);
   }
 
   @Public()
@@ -88,7 +72,7 @@ export class AuthController {
     const tokens = await this.devLogin.login(dto.roleId);
     // Rol almashtirilganda oldingi sessiya ochiq qolib ketmasin.
     await this.authService.logout(this.cookies.readRefreshToken(req));
-    return { requiresTwoFactor: false, ...this.respondWithTokens(req, res, tokens) };
+    return this.respondWithTokens(req, res, tokens);
   }
 
   @Public()

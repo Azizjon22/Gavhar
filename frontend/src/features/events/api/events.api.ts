@@ -1,4 +1,5 @@
 import { http } from '@/lib/api-client';
+import { useLocaleStore } from '@/stores/locale.store';
 import type {
   EventDetail,
   EventPayload,
@@ -28,8 +29,9 @@ export const eventsApi = {
   voidPayment: (id: string, paymentId: string) =>
     http.delete<EventDetail>(`/events/${id}/payments/${paymentId}`),
 
-  contractUrl: (id: string) => `/events/${id}/contract`,
-  receiptUrl: (id: string, paymentId: string) => `/events/${id}/payments/${paymentId}/receipt`,
+  contractUrl: (id: string) => `/events/${id}/contract?lang=${useLocaleStore.getState().language}`,
+  receiptUrl: (id: string, paymentId: string) =>
+    `/events/${id}/payments/${paymentId}/receipt?lang=${useLocaleStore.getState().language}`,
 };
 
 export const eventKeys = {

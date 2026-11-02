@@ -10,7 +10,7 @@ interface SetupShellProps {
   children: ReactNode;
 }
 
-/** Majburiy sozlash sahifalari (parol, 2FA) uchun umumiy qobiq. */
+/** Majburiy parol sozlash sahifasi uchun qobiq. */
 export function SetupShell({ eyebrow, title, description, children }: SetupShellProps) {
   return (
     <AuthBackdrop>

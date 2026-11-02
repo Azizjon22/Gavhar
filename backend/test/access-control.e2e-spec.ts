@@ -115,7 +115,6 @@ describe('Foydalanuvchilar, rollar va audit (e2e)', () => {
 
       const me = await cashier.agent.get('/api/v1/auth/me').set(cashier.auth).expect(200);
       expect(me.body.data.permissions).toEqual(['finance:create', 'finance:read']);
-      expect(me.body.data.mustSetupTwoFactor).toBe(false);
 
       for (const path of ['/users', '/roles', '/permissions', '/audit-logs']) {
         const res = await cashier.agent.get(`/api/v1${path}`).set(cashier.auth).expect(403);
@@ -174,7 +173,6 @@ describe('Foydalanuvchilar, rollar va audit (e2e)', () => {
         role: { key: 'ADMIN' },
       });
       expect(created.body.data).not.toHaveProperty('passwordHash');
-      expect(created.body.data).not.toHaveProperty('totpSecretEnc');
 
       const session = await t.login('yangi@gavhar.test', TEMP_PASSWORD);
       const me = await session.agent.get('/api/v1/auth/me').set(session.auth).expect(200);
@@ -332,11 +330,9 @@ describe('Foydalanuvchilar, rollar va audit (e2e)', () => {
         code: 'USER_NOT_FOUND',
       });
 
-      // Katta-kichik harf va bo'shliqlar farq qilmaydi; 2FA ham so'ralsa o'chiriladi.
-      const result = await users.recoverAccess(`  ${SUPER_ADMIN.email.toUpperCase()} `, {
-        resetTwoFactor: true,
-      });
-      expect(result).toMatchObject({ email: SUPER_ADMIN.email, twoFactorReset: true });
+      // Katta-kichik harf va bo'shliqlar farq qilmaydi.
+      const result = await users.recoverAccess(`  ${SUPER_ADMIN.email.toUpperCase()} `);
+      expect(result).toMatchObject({ email: SUPER_ADMIN.email });
       expect(result.temporaryPassword).toHaveLength(16);
 
       // Eski sessiya yopilgan, eski parol yaroqsiz.
@@ -349,7 +345,7 @@ describe('Foydalanuvchilar, rollar va audit (e2e)', () => {
 
       const session = await t.login(SUPER_ADMIN.email, result.temporaryPassword);
       const me = await session.agent.get('/api/v1/auth/me').set(session.auth).expect(200);
-      expect(me.body.data).toMatchObject({ mustChangePassword: true, twoFactorEnabled: false });
+      expect(me.body.data).toMatchObject({ mustChangePassword: true });
 
       const [entry] = await t.prisma.auditLog.findMany({
         where: { action: 'user.reset_password' },
@@ -524,12 +520,7 @@ describe('Foydalanuvchilar, rollar va audit (e2e)', () => {
       const all = await t.http().get('/api/v1/audit-logs?limit=100').set(admin.auth).expect(200);
       const actions = all.body.data.map((log: { action: string }) => log.action);
       expect(actions).toEqual(
-        expect.arrayContaining([
-          'auth.login',
-          'auth.password_changed',
-          'auth.2fa_enabled',
-          'user.create',
-        ]),
+        expect.arrayContaining(['auth.login', 'auth.password_changed', 'user.create']),
       );
       const dump = JSON.stringify(all.body.data);
       expect(dump).not.toContain(NEW_PASSWORD);

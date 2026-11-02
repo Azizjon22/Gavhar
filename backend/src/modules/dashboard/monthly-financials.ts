@@ -40,14 +40,18 @@ export async function monthlyFinancials(prisma: PrismaService, timeZone: string)
   ]);
   const liveEvents = events.filter((event) => event.status !== EventStatus.CANCELLED);
   const expected = liveEvents.reduce((sum, event) => sum.add(event.totalAmount), ZERO);
-  const liveCollected = liveEvents.reduce((sum, event) => sum.add(event.paidAmount), ZERO);
+  // Ortiqcha to'langan to'y boshqa to'ylarning qarzini yashirmasin.
+  const outstanding = liveEvents.reduce((sum, event) => {
+    const rest = event.totalAmount.sub(event.paidAmount);
+    return rest.gt(ZERO) ? sum.add(rest) : sum;
+  }, ZERO);
   const collected = events.reduce((sum, event) => sum.add(event.paidAmount), ZERO);
   const spent = expenses._sum.amount ?? ZERO;
   return {
     eventCount: liveEvents.length,
     totalExpected: moneyString(expected),
     totalCollected: moneyString(collected),
-    totalOutstanding: moneyString(expected.sub(liveCollected)),
+    totalOutstanding: moneyString(outstanding),
     totalExpenses: moneyString(spent),
     netProfit: moneyString(collected.sub(spent)),
   };

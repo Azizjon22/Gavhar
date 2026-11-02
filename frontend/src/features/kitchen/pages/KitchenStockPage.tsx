@@ -34,6 +34,7 @@ import { ProductTile } from '../components/ProductTile';
 import { QuantityStepper } from '../components/QuantityStepper';
 import { type KgMode, daysUntil, defaultKgMode, quantityValue, toInput } from '../lib/kitchen';
 import { useKitchenAgenda } from '../lib/use-kitchen';
+import { matchesName, seededName } from '@/lib/seeded-names';
 
 /**
  * Ombor oshpaz nigohida: javonda nima bor (narxsiz) va bugungi yoki ertangi to'y uchun
@@ -77,7 +78,7 @@ export function KitchenStockPage() {
   const visible = items.filter(
     (item) =>
       (section === 'ALL' || (item.productCategory ?? 'OTHER') === section) &&
-      (needle === '' || item.name.toLowerCase().includes(needle)),
+      (needle === '' || matchesName(item.name, needle)),
   );
   const lines = items.filter((item) => (taking.get(item.id) ?? 0) > 0);
   const today = inAppZone().format('YYYY-MM-DD');
@@ -368,7 +369,7 @@ export function KitchenStockPage() {
               <li key={item.id} className="flex items-center justify-between gap-3 py-2 text-sm">
                 <span className="flex min-w-0 items-center gap-2 font-semibold">
                   <Check className="size-4 shrink-0 text-success" />
-                  <span className="truncate">{item.name}</span>
+                  <span className="truncate">{seededName(item.name)}</span>
                 </span>
                 <span className="tabular shrink-0 font-bold">
                   {toInput(taking.get(item.id) ?? 0, item.unit, modeOf(item))}{' '}

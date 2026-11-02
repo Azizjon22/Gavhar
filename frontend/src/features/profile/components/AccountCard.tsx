@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import type { AuthProfile } from '@/features/auth/types/auth.types';
 import { isSuperAdmin } from '@/stores/auth.store';
+import { roleName } from '@/features/roles/lib/role-label';
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -32,7 +33,7 @@ export function AccountCard({ user }: { user: AuthProfile }) {
               {user.fullName}
             </h2>
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <Badge variant={superAdmin ? 'gold' : 'secondary'}>{user.role.name}</Badge>
+              <Badge variant={superAdmin ? 'gold' : 'secondary'}>{roleName(user.role, t)}</Badge>
               <span className="truncate text-sm text-muted-foreground">{user.email}</span>
             </div>
           </div>
@@ -43,7 +44,7 @@ export function AccountCard({ user }: { user: AuthProfile }) {
           <Field label={t('profile.account.phone')}>
             <span className="tabular">{user.phone ?? t('profile.account.noPhone')}</span>
           </Field>
-          <Field label={t('profile.account.role')}>{user.role.name}</Field>
+          <Field label={t('profile.account.role')}>{roleName(user.role, t)}</Field>
           <Field label={t('profile.account.permissions')}>
             {superAdmin
               ? t('profile.account.allPermissions')

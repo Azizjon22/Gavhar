@@ -8,6 +8,7 @@ import { formatQuantity } from '@/features/warehouse/lib/quantity';
 import { formatDateTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { LIST_STEPS, listStepIndex } from '../lib/kitchen';
+import { seededName } from '@/lib/seeded-names';
 
 interface Props {
   list: MyShoppingList;
@@ -85,7 +86,7 @@ export function KitchenListCard({ list, compact = false, onCancel, onPdf, pdfLoa
                 {item.price !== null && !item.skipped && (
                   <Check className="size-3.5 shrink-0 text-success" />
                 )}
-                <span className="truncate">{item.name}</span>
+                <span className="truncate">{seededName(item.name)}</span>
               </span>
               <span className="tabular shrink-0 text-muted-foreground">
                 {item.requestedQuantity && (

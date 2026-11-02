@@ -1,7 +1,5 @@
 import { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { AppConfigService } from '@/config/app-config.service';
-import { toAuthProfile } from '@/modules/auth/auth.service';
 import { AuthContextService, CachedAuthUser } from '@/modules/auth/services/auth-context.service';
 import { SessionsService } from '@/modules/auth/services/sessions.service';
 import { TokenService } from '@/modules/auth/services/token.service';
@@ -18,15 +16,11 @@ const user = (overrides: Partial<CachedAuthUser> = {}): CachedAuthUser => ({
   roleName: 'Super admin',
   permissions: [],
   mustChangePassword: false,
-  twoFactorEnabled: false,
   status: 'ACTIVE',
   ...overrides,
 });
 
-const run = (
-  cached: CachedAuthUser,
-  options: { twoFactorRequired: boolean; allowRestricted?: boolean },
-) => {
+const run = (cached: CachedAuthUser, options: { allowRestricted?: boolean } = {}) => {
   const reflector = {
     getAllAndOverride: (key: string) => key === ALLOW_RESTRICTED_KEY && options.allowRestricted,
   } as unknown as Reflector;
@@ -37,7 +31,6 @@ const run = (
     } as unknown as TokenService,
     { isRevoked: () => Promise.resolve(false) } as unknown as SessionsService,
     { load: () => Promise.resolve(cached) } as unknown as AuthContextService,
-    { auth: { superAdminTwoFactorRequired: options.twoFactorRequired } } as AppConfigService,
   );
   const request = { headers: { authorization: 'Bearer token' } };
   const context = {
@@ -48,50 +41,20 @@ const run = (
   return guard.canActivate(context);
 };
 
-describe('JwtAuthGuard — SUPER_ADMIN uchun 2FA talabi', () => {
-  it('majburiy bo‘lsa, 2FA ulanmagan SUPER_ADMIN tizimga kiritilmaydi', async () => {
-    await expect(run(user(), { twoFactorRequired: true })).rejects.toMatchObject({
-      code: 'TWO_FACTOR_SETUP_REQUIRED',
+describe('JwtAuthGuard — cheklangan hisob', () => {
+  it('SUPER_ADMIN parol bilan kiradi: qo‘shimcha talab yo‘q', async () => {
+    await expect(run(user())).resolves.toBe(true);
+  });
+
+  it('parolni almashtirish talabi saqlanadi', async () => {
+    await expect(run(user({ mustChangePassword: true }))).rejects.toMatchObject({
+      code: 'PASSWORD_CHANGE_REQUIRED',
     });
   });
 
-  it('majburiy bo‘lsa ham sozlash endpointlari ochiq', async () => {
-    await expect(run(user(), { twoFactorRequired: true, allowRestricted: true })).resolves.toBe(
+  it('parolni almashtirish endpointlari ochiq qoladi', async () => {
+    await expect(run(user({ mustChangePassword: true }), { allowRestricted: true })).resolves.toBe(
       true,
     );
-  });
-
-  it("sozlama o‘chirilgan bo‘lsa, 2FA'siz ham ishlaydi", async () => {
-    await expect(run(user(), { twoFactorRequired: false })).resolves.toBe(true);
-  });
-
-  it('parolni almashtirish talabi sozlamadan qat’i nazar saqlanadi', async () => {
-    await expect(
-      run(user({ mustChangePassword: true }), { twoFactorRequired: false }),
-    ).rejects.toMatchObject({ code: 'PASSWORD_CHANGE_REQUIRED' });
-  });
-
-  it('boshqa rollar uchun 2FA hech qachon majburiy emas', async () => {
-    await expect(run(user({ roleKey: 'ADMIN' }), { twoFactorRequired: true })).resolves.toBe(true);
-  });
-});
-
-describe('toAuthProfile', () => {
-  it('majburiy rejimda: twoFactorRequired va mustSetupTwoFactor', () => {
-    expect(toAuthProfile(user(), true)).toMatchObject({
-      twoFactorRequired: true,
-      mustSetupTwoFactor: true,
-    });
-    expect(toAuthProfile(user({ twoFactorEnabled: true }), true)).toMatchObject({
-      twoFactorRequired: true,
-      mustSetupTwoFactor: false,
-    });
-  });
-
-  it('ixtiyoriy rejimda SUPER_ADMIN ham cheklanmaydi', () => {
-    expect(toAuthProfile(user(), false)).toMatchObject({
-      twoFactorRequired: false,
-      mustSetupTwoFactor: false,
-    });
   });
 });

@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils';
 import { financeApi, financeKeys } from '../api/finance.api';
 import type { Expense } from '../types/finance.types';
 import { ExpenseFormDialog } from './ExpenseFormDialog';
+import { seededName } from '@/lib/seeded-names';
 
 interface Props {
   event: { id: string; label: string };
@@ -101,7 +102,7 @@ export function EventExpensesCard({ event, revision }: Props) {
                   <li key={expense.id} className="flex items-center gap-3 py-2.5 first:pt-0">
                     <div className="min-w-0 flex-1">
                       <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-                        {expense.category.name}
+                        {seededName(expense.category.name)}
                         {expense.fromShopping && (
                           <Badge variant="secondary" className="gap-1">
                             <ShoppingBasket className="size-3" />

@@ -288,7 +288,9 @@ describe('Ombor partiyalari va to‘y uchun olish (e2e)', () => {
     });
     expect(await data(as(cook).get('/warehouse/usages/mine'))).toEqual([]);
 
-    // Qaytarilgandan keyin xarajat yangi qiymatga tenglashtiriladi (bu yerda — 0).
+    // Hammasi qaytarilgan: yozilgan xarajat o'chadi, ikkinchi marta yozadigan narsa yo'q.
+    await as(admin).post(`/finance/events/${today.id}/stock-expense`).expect(200);
+    expect((await data(as(admin).get(`/finance/events/${today.id}`))).expensesTotal).toBe('0.00');
     const empty = await as(admin).post(`/finance/events/${today.id}/stock-expense`).expect(400);
     expect(empty.body.error.code).toBe('STOCK_COST_EMPTY');
 

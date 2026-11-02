@@ -23,6 +23,7 @@ import { cn } from '@/lib/utils';
 import { shoppingApi } from '../api/shopping.api';
 import { STATUS_VARIANT } from '../lib/status';
 import { type KitchenEvent, type ShoppingList, isItemDone } from '../types/shopping.types';
+import { seededName } from '@/lib/seeded-names';
 
 export type ListAction = 'edit' | 'review' | 'purchase' | 'confirm' | 'unconfirm' | 'delete';
 
@@ -135,7 +136,7 @@ export function ShoppingListBlock({ event, list, viewer, onAction }: Props) {
               {/* Tor ekranda miqdor va narx nom ostiga tushadi — ustma-ust chiqmaydi. */}
               <span className="min-w-0 flex-1 basis-36">
                 <span className={cn(item.skipped && 'text-muted-foreground line-through')}>
-                  {item.name}
+                  {seededName(item.name)}
                 </span>
                 {item.note && (
                   <span className="ml-2 text-xs text-muted-foreground">{item.note}</span>

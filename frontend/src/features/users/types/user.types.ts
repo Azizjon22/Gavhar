@@ -10,7 +10,6 @@ export interface User {
   phone: string | null;
   status: UserStatus;
   mustChangePassword: boolean;
-  twoFactorEnabled: boolean;
   lastLoginAt: string | null;
   lastLoginIp: string | null;
   createdAt: string;

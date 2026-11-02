@@ -10,7 +10,6 @@ import {
   Package,
   Presentation,
   ScrollText,
-  ShieldAlert,
   ShieldCheck,
   ShoppingBasket,
   Users,
@@ -22,12 +21,12 @@ import { Link, Navigate } from 'react-router-dom';
 import { ROUTES } from '@/app/router/paths';
 import { GemMark } from '@/components/shared/Logo';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { DashboardOverview } from '@/features/dashboard/components/DashboardOverview';
 import { usePermissions } from '@/hooks/use-permissions';
 import { APP_TIMEZONE } from '@/lib/format';
 import { useAuthStore } from '@/stores/auth.store';
+import { roleName } from '@/features/roles/lib/role-label';
 
 interface QuickLink {
   to: string;
@@ -177,12 +176,12 @@ export function HomePage() {
 
       {can('dashboard:read') && <DashboardOverview />}
 
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid gap-6">
         <Card>
           <CardHeader>
             <CardDescription>{t('home.role.label')}</CardDescription>
             <CardTitle className="flex flex-wrap items-center gap-3">
-              {user.role.name}
+              {roleName(user.role, t)}
               {isSuperAdmin && <Badge variant="gold">{t('home.role.fullAccess')}</Badge>}
             </CardTitle>
           </CardHeader>
@@ -190,36 +189,6 @@ export function HomePage() {
             {isSuperAdmin
               ? t('home.role.superAdminText')
               : t('home.role.permissionsText', { count: user.permissions.length })}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardDescription>{t('home.security.label')}</CardDescription>
-            <CardTitle className="flex items-center gap-3">
-              {user.twoFactorEnabled ? (
-                <>
-                  <ShieldCheck className="size-6 text-success" />
-                  {t('home.security.enabled')}
-                </>
-              ) : (
-                <>
-                  <ShieldAlert className="size-6 text-warning" />
-                  {t('home.security.disabled')}
-                </>
-              )}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col items-start gap-4 text-sm leading-relaxed text-muted-foreground">
-            {t(user.twoFactorEnabled ? 'home.security.enabledText' : 'home.security.disabledText')}
-            {!user.twoFactorEnabled && (
-              <Button asChild variant="outline" size="sm">
-                <Link to={`${ROUTES.profile}?tab=security`}>
-                  {t('home.security.enable')}
-                  <ArrowRight />
-                </Link>
-              </Button>
-            )}
           </CardContent>
         </Card>
       </div>

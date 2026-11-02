@@ -28,12 +28,7 @@ export const envSchema = z
     JWT_ACCESS_TTL_MINUTES: z.coerce.number().int().min(1).max(60).default(15),
     REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(7),
     PASSWORD_PEPPER: secret('PASSWORD_PEPPER'),
-    ENCRYPTION_KEY: z
-      .string()
-      .regex(/^[0-9a-fA-F]{64}$/, "ENCRYPTION_KEY 64 ta hex belgi (32 bayt) bo'lishi kerak"),
     COOKIE_SECURE: booleanString('true'),
-    /** SUPER_ADMIN uchun ikki bosqichli himoya majburiymi. Productionda `true` tavsiya etiladi. */
-    SUPER_ADMIN_2FA_REQUIRED: booleanString('true'),
     /**
      * Ishlab chiqish uchun parolsiz "tezkor kirish" (rol tanlab kirish). Xavfsizlikni
      * butunlay o'chiradi — production'da yoqib bo'lmaydi.

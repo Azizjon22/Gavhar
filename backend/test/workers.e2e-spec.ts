@@ -397,12 +397,24 @@ describe('Ishchilar, zavzal va pulni yashirish (e2e)', () => {
       totalAmount: '60000000.00',
     });
 
-    // Mehmon soni yoki paket narxi o'zgarsa ham kelishilgan narx saqlanadi.
+    // Katalogdagi narx bronga ta'sir qilmaydi; mehmonlar soni — proporsional (300 → 200).
     await as(admin).patch(`/menu/packages/${packageId}`, { price: '75000000' }).expect(200);
     await as(manager).patch(`/events/${created.id}`, { guestCount: 200 }).expect(200);
     expect(await data(as(admin).get(`/events/${created.id}`))).toMatchObject({
       guestCount: 200,
-      totalAmount: '60000000.00',
+      totalAmount: '40000000.00',
+    });
+
+    // Pulni ko'rmaydigan rol API orqali ham summa va opsiyalarni o'zgartira olmaydi.
+    await as(manager)
+      .patch(`/events/${created.id}`, {
+        packageAmount: '1000',
+        extras: [{ name: 'Sovg‘a', price: '5' }],
+      })
+      .expect(200);
+    expect(await data(as(admin).get(`/events/${created.id}`))).toMatchObject({
+      totalAmount: '40000000.00',
+      extras: [],
     });
 
     // Boshqa paketga o'tilsa — o'sha paket narxi.

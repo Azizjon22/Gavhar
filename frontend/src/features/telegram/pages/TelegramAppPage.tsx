@@ -8,32 +8,18 @@ import { Logo } from '@/components/shared/Logo';
 import { Button } from '@/components/ui/button';
 import { toApiError } from '@/lib/api-error';
 import { useAuthStore } from '@/stores/auth.store';
+import { LOCALE_STORAGE_KEY, useLocaleStore } from '@/stores/locale.store';
 import { telegramApi } from '../api/telegram.api';
+import { initMiniApp } from '../lib/web-app';
 
-interface TelegramWebApp {
-  initData: string;
-  ready: () => void;
-  expand: () => void;
-}
-declare global {
-  interface Window {
-    Telegram?: { WebApp?: TelegramWebApp };
+/** Birinchi ochilishda ilova tili Telegram tiliga moslanadi; keyin foydalanuvchi tanlovi. */
+function applyTelegramLanguage(code: string | undefined): void {
+  try {
+    if (localStorage.getItem(LOCALE_STORAGE_KEY)) return;
+  } catch {
+    return;
   }
-}
-
-const SDK_URL = 'https://telegram.org/js/telegram-web-app.js';
-
-/** Telegram'ning Mini App kutubxonasi — faqat shu sahifada yuklanadi. */
-function loadSdk(): Promise<TelegramWebApp | null> {
-  if (window.Telegram?.WebApp) return Promise.resolve(window.Telegram.WebApp);
-  return new Promise((resolve) => {
-    const script = document.createElement('script');
-    script.src = SDK_URL;
-    script.async = true;
-    script.onload = () => resolve(window.Telegram?.WebApp ?? null);
-    script.onerror = () => resolve(null);
-    document.head.append(script);
-  });
+  if (code?.toLowerCase().startsWith('ru')) useLocaleStore.getState().setLanguage('ru');
 }
 
 /** Faqat ichki, nisbiy manzil. */
@@ -58,13 +44,12 @@ export function TelegramAppPage() {
     if (status !== 'unauthenticated' || started.current) return;
     started.current = true;
     void (async () => {
-      const webApp = await loadSdk();
-      webApp?.ready();
-      webApp?.expand();
-      if (!webApp?.initData) {
+      const webApp = await initMiniApp();
+      if (!webApp) {
         setState({ kind: 'error', reason: 'outside' });
         return;
       }
+      applyTelegramLanguage(webApp.initDataUnsafe?.user?.language_code);
       try {
         useAuthStore.getState().setSession(await telegramApi.login(webApp.initData));
         setState({ kind: 'done' });

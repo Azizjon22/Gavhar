@@ -109,9 +109,9 @@ describe('Bronlar (e2e)', () => {
       // Boshqa paket: 40M / 300 × 200 ≈ 26 666 666.67
       const switched = await patch(`/events/${event.id}`, { menuPackageId: cheaperId }).expect(200);
       expect(switched.body.data).toMatchObject({
-        packageAmount: '26666666.67',
+        packageAmount: '26666667.00',
         extrasAmount: '0.00',
-        totalAmount: '26666666.67',
+        totalAmount: '26666667.00',
         menuPackage: { id: cheaperId, name: 'Taomlar' },
       });
     });

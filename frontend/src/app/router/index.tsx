@@ -1,7 +1,8 @@
-import { type RouteObject, createBrowserRouter } from 'react-router-dom';
+import { Outlet, type RouteObject, createBrowserRouter } from 'react-router-dom';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { FullPageLoader } from '@/components/shared/FullPageLoader';
 import { NotFoundPage, RouteErrorPage } from '@/components/shared/StatusPages';
+import { AppBridge } from '@/features/telegram/components/AppBridge';
 import {
   GuestOnly,
   RequireAuth,
@@ -16,8 +17,18 @@ import { ROUTES } from './paths';
  * Sahifalar alohida bo'laklarga (chunk) ajratiladi — foydalanuvchi faqat
  * ochgan bo'limining kodini yuklaydi.
  */
+function RootShell() {
+  return (
+    <>
+      <AppBridge />
+      <Outlet />
+    </>
+  );
+}
+
 const routes: RouteObject[] = [
   {
+    element: <RootShell />,
     errorElement: <RouteErrorPage />,
     HydrateFallback: FullPageLoader,
     children: [
@@ -50,18 +61,6 @@ const routes: RouteObject[] = [
                 lazy: async () => ({
                   Component: (await import('@/features/auth/pages/SetupPasswordPage'))
                     .SetupPasswordPage,
-                }),
-              },
-            ],
-          },
-          {
-            element: <SetupOnly path={ROUTES.setupTwoFactor} />,
-            children: [
-              {
-                path: ROUTES.setupTwoFactor,
-                lazy: async () => ({
-                  Component: (await import('@/features/auth/pages/SetupTwoFactorPage'))
-                    .SetupTwoFactorPage,
                 }),
               },
             ],

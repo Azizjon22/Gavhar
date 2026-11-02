@@ -4,7 +4,6 @@ export const ROUTES = {
   /** Telegram Mini App kirish nuqtasi. */
   telegramApp: '/tg',
   setupPassword: '/setup/password',
-  setupTwoFactor: '/setup/two-factor',
   profile: '/profile',
   events: '/events',
   clients: '/clients',

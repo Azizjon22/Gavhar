@@ -39,6 +39,7 @@ import { userKeys, usersApi } from '../api/users.api';
 import { type UserFormValues, createUserSchema, updateUserSchema } from '../schemas/user.schemas';
 import type { User } from '../types/user.types';
 import { TempPasswordField } from './TempPasswordField';
+import { roleName } from '@/features/roles/lib/role-label';
 
 interface UserFormDialogProps {
   open: boolean;
@@ -198,7 +199,7 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
                     <SelectContent>
                       {rolesQuery.data?.map((role) => (
                         <SelectItem key={role.id} value={role.id}>
-                          {role.name}
+                          {roleName(role, t)}
                         </SelectItem>
                       ))}
                     </SelectContent>

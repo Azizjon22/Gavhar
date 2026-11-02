@@ -1,4 +1,5 @@
 import { http } from '@/lib/api-client';
+import { useLocaleStore } from '@/stores/locale.store';
 import type {
   CatalogItem,
   ItemSuggestion,
@@ -40,7 +41,7 @@ export const shoppingApi = {
   confirm: (id: string) => http.post<ShoppingList>(`/shopping/lists/${id}/confirm`),
   unconfirm: (id: string) => http.post<ShoppingList>(`/shopping/lists/${id}/unconfirm`),
   remove: (id: string) => http.delete(`/shopping/lists/${id}`),
-  pdfUrl: (id: string) => `/shopping/lists/${id}/pdf`,
+  pdfUrl: (id: string) => `/shopping/lists/${id}/pdf?lang=${useLocaleStore.getState().language}`,
 };
 
 export const shoppingKeys = {

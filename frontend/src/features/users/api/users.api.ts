@@ -15,7 +15,6 @@ export const usersApi = {
   unblock: (id: string) => http.post<User>(`/users/${id}/unblock`),
   resetPassword: (id: string, newPassword: string) =>
     http.post(`/users/${id}/reset-password`, { newPassword }),
-  resetTwoFactor: (id: string) => http.post(`/users/${id}/reset-2fa`),
   remove: (id: string) => http.delete(`/users/${id}`),
 
   sessions: (id: string) => http.get<SessionInfo[]>(`/users/${id}/sessions`),

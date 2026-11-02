@@ -11,11 +11,10 @@ import type { AuthSession } from '../types/auth.types';
 import { LoginPage } from './LoginPage';
 
 vi.mock('../api/auth.api', () => ({
-  authApi: { login: vi.fn(), verifyTwoFactor: vi.fn() },
+  authApi: { login: vi.fn() },
 }));
 
 const login = vi.mocked(authApi.login);
-const verifyTwoFactor = vi.mocked(authApi.verifyTwoFactor);
 
 const session: AuthSession = {
   accessToken: 'access-1',
@@ -29,9 +28,6 @@ const session: AuthSession = {
     role: { id: 'r0', key: 'SUPER_ADMIN', name: 'Super admin' },
     permissions: [],
     mustChangePassword: false,
-    twoFactorEnabled: true,
-    twoFactorRequired: false,
-    mustSetupTwoFactor: false,
   },
 };
 
@@ -55,7 +51,6 @@ const fillCredentials = async (user: ReturnType<typeof userEvent.setup>) => {
 describe('LoginPage', () => {
   beforeEach(() => {
     login.mockReset();
-    verifyTwoFactor.mockReset();
     useAuthStore.getState().clear();
   });
 
@@ -82,7 +77,7 @@ describe('LoginPage', () => {
   });
 
   it("to'g'ri ma'lumot bilan sessiya ochiladi", async () => {
-    login.mockResolvedValue({ requiresTwoFactor: false, ...session });
+    login.mockResolvedValue(session);
     const user = userEvent.setup();
     renderPage();
 
@@ -116,40 +111,5 @@ describe('LoginPage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/1 daqiqa dan keyin/);
     expect(screen.getByRole('button', { name: 'Kirish' })).toBeDisabled();
-  });
-
-  it('2FA yoqilgan hisobda kod bosqichi ochiladi va 6 raqam kiritilishi bilan yuboriladi', async () => {
-    login.mockResolvedValue({ requiresTwoFactor: true, challengeToken: 'challenge-1' });
-    verifyTwoFactor.mockResolvedValue(session);
-    const user = userEvent.setup();
-    renderPage();
-
-    await fillCredentials(user);
-
-    const codeInput = await screen.findByLabelText('Tasdiqlash kodi');
-    expect(useAuthStore.getState().status).toBe('unauthenticated');
-
-    await user.type(codeInput, '123456');
-
-    await waitFor(() =>
-      expect(verifyTwoFactor.mock.calls[0]?.[0]).toEqual({
-        challengeToken: 'challenge-1',
-        code: '123456',
-      }),
-    );
-    await waitFor(() => expect(useAuthStore.getState().status).toBe('authenticated'));
-  });
-
-  it("2FA kodi noto'g'ri bo'lsa xato ko'rsatiladi va sessiya ochilmaydi", async () => {
-    login.mockResolvedValue({ requiresTwoFactor: true, challengeToken: 'challenge-1' });
-    verifyTwoFactor.mockRejectedValue(new ApiError(401, 'INVALID_2FA_CODE', 'x'));
-    const user = userEvent.setup();
-    renderPage();
-
-    await fillCredentials(user);
-    await user.type(await screen.findByLabelText('Tasdiqlash kodi'), '000000');
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(/noto‘g‘ri yoki allaqachon/);
-    expect(useAuthStore.getState().status).toBe('unauthenticated');
   });
 });

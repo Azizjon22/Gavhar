@@ -70,15 +70,12 @@ describe('Tezkor kirish — DEV_LOGIN_ENABLED (e2e)', () => {
         .send({ roleId: roleId(key) })
         .expect(200);
 
-    // Super admin: majburiy 2FA (testda yoqilgan) va parol almashtirish talab qilinmaydi.
+    // Super admin: parol almashtirish talab qilinmaydi.
     const asSuper = (await enter('SUPER_ADMIN')).body.data;
     expect(asSuper).toMatchObject({
-      requiresTwoFactor: false,
       user: {
         role: { key: 'SUPER_ADMIN' },
         mustChangePassword: false,
-        mustSetupTwoFactor: false,
-        twoFactorRequired: false,
       },
     });
     expect(asSuper.user.email).toMatch(new RegExp(`@${DEV_LOGIN_EMAIL_DOMAIN}$`));

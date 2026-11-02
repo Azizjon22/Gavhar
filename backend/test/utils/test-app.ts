@@ -1,7 +1,6 @@
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModuleBuilder } from '@nestjs/testing';
 import { Redis } from 'ioredis';
-import { authenticator } from 'otplib';
 import request from 'supertest';
 import { AppModule } from '@/app.module';
 import { configureApp } from '@/app.setup';
@@ -27,15 +26,9 @@ export interface Authenticated {
   auth: { Authorization: string };
 }
 
-export interface ActiveSuperAdmin extends Authenticated {
-  totpSecret: string;
-  backupCodes: string[];
-}
+export type ActiveSuperAdmin = Authenticated;
 
 /** `offsetSteps`: +1 keyingi 30 soniyalik qadam kodi — replay himoyasini chetlab o'tmasdan ikkinchi kod. */
-export const totpCode = (secret: string, offsetSteps = 0): string =>
-  authenticator.clone({ epoch: Date.now() + offsetSteps * 30_000 }).generate(secret);
-
 export class TestApp {
   private constructor(
     readonly app: NestExpressApplication,
@@ -95,7 +88,7 @@ export class TestApp {
     return toAuthenticated(agent, res.body.data);
   }
 
-  /** Seed qilingan SUPER_ADMIN'ni to'liq ishchi holatga keltiradi: yangi parol + 2FA. */
+  /** Seed qilingan SUPER_ADMIN'ni to'liq ishchi holatga keltiradi: yangi parol. */
   async activateSuperAdmin(): Promise<ActiveSuperAdmin> {
     const session = await this.login(SUPER_ADMIN.email, SUPER_ADMIN.password);
     const { agent, auth } = session;
@@ -106,16 +99,7 @@ export class TestApp {
       .send({ currentPassword: SUPER_ADMIN.password, newPassword: NEW_PASSWORD })
       .expect(204);
 
-    const setup = await agent.post('/api/v1/auth/2fa/setup').set(auth).expect(200);
-    const totpSecret: string = setup.body.data.secret;
-
-    const enabled = await agent
-      .post('/api/v1/auth/2fa/enable')
-      .set(auth)
-      .send({ code: totpCode(totpSecret) })
-      .expect(200);
-
-    return { ...session, totpSecret, backupCodes: enabled.body.data.backupCodes };
+    return session;
   }
 
   /** Yangi foydalanuvchi yaratadi va vaqtinchalik parolini almashtirib, tizimga kiritadi. */

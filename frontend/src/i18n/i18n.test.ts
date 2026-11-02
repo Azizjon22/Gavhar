@@ -103,6 +103,7 @@ describe('tarjimalar', () => {
       'telegram.app.',
       'telegram.features.',
       'telegram.steps.',
+      'roles.systemRoles.',
       'menu.packageType.',
       'menu.packageTypeHint.',
       'language.',
@@ -110,7 +111,6 @@ describe('tarjimalar', () => {
       'permissions.',
       'profile.tabs.',
       'theme.',
-      'twoFactor.intro.',
       'users.confirm.',
       'users.status.',
       'users.toast.',
@@ -196,10 +196,9 @@ describe('tarjimalar', () => {
         `warehouse.itemForm.createTitle.${section}`,
         `warehouse.itemForm.namePlaceholder.${section}`,
       ]),
-      ...['install', 'scan', 'confirm'].map((step) => `twoFactor.intro.${step}`),
       ...['security', 'roles', 'audit'].map((feature) => `auth.hero.features.${feature}`),
       ...['ACTIVE', 'BLOCKED'].map((status) => `users.status.${status}`),
-      ...['block', 'unblock', 'delete', 'resetTwoFactor'].flatMap((action) => [
+      ...['block', 'unblock', 'delete'].flatMap((action) => [
         `users.toast.${action}`,
         `users.confirm.${action}.title`,
         `users.confirm.${action}.text`,

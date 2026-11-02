@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils';
 import { warehouseApi, warehouseKeys } from '../api/warehouse.api';
 import { formatQuantity } from '../lib/quantity';
 import type { WarehouseItem } from '../types/warehouse.types';
+import { systemNote } from '@/lib/seeded-names';
 
 interface Props {
   item: WarehouseItem | null;
@@ -108,7 +109,9 @@ export function HistoryDialog({ item, onClose }: Props) {
                           })}
                         </span>
                       </p>
-                      {movement.note && <p className="mt-0.5 text-sm">{movement.note}</p>}
+                      {movement.note && (
+                        <p className="mt-0.5 text-sm">{systemNote(movement.note)}</p>
+                      )}
                       {movement.totalCost && (
                         <p className="tabular mt-0.5 text-sm text-muted-foreground">
                           {t('warehouse.history.cost', {

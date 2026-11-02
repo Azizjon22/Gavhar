@@ -401,11 +401,29 @@ export class FinanceService {
         where: { eventId, categoryId: category.id, deletedAt: null },
         include: EXPENSE_INCLUDE,
       });
-      if (cost.isZero()) {
+      if (cost.isZero() && !existing) {
         throw AppException.badRequest(
           'STOCK_COST_EMPTY',
           "Bu to'yga ombordan narxi ma'lum mahsulot olinmagan",
         );
+      }
+      // Hammasi omborga qaytarilgan: yozilgan xarajat endi foydadan ayirilmasligi kerak.
+      if (cost.isZero() && existing) {
+        const removed = await tx.expense.update({
+          where: { id: existing.id },
+          data: { deletedAt: new Date() },
+          include: EXPENSE_INCLUDE,
+        });
+        await this.audit.log(
+          {
+            action: 'expense.delete',
+            resource: 'expense',
+            resourceId: removed.id,
+            before: auditFields(existing),
+          },
+          tx,
+        );
+        return expenseView(removed);
       }
       if (existing?.amount.eq(cost)) {
         throw AppException.conflict(

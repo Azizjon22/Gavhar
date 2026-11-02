@@ -6,9 +6,7 @@ import { setRequestActor } from '@/common/context/request-context';
 import { ALLOW_RESTRICTED_KEY } from '@/common/decorators/allow-restricted.decorator';
 import { IS_PUBLIC_KEY } from '@/common/decorators/public.decorator';
 import { AppException } from '@/common/errors/app.exception';
-import { SYSTEM_ROLES } from '@/common/permissions/permission-catalog';
 import { AuthUser } from '@/common/types/auth-user';
-import { AppConfigService } from '@/config/app-config.service';
 import { AuthContextService } from '@/modules/auth/services/auth-context.service';
 import { SessionsService } from '@/modules/auth/services/sessions.service';
 import { TokenService } from '@/modules/auth/services/token.service';
@@ -26,7 +24,6 @@ export class JwtAuthGuard implements CanActivate {
     private readonly tokens: TokenService,
     private readonly sessions: SessionsService,
     private readonly authContext: AuthContextService,
-    private readonly config: AppConfigService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -65,16 +62,6 @@ export class JwtAuthGuard implements CanActivate {
       throw AppException.forbidden(
         'PASSWORD_CHANGE_REQUIRED',
         "Davom etish uchun parolni o'zgartiring",
-      );
-    }
-    if (
-      this.config.auth.superAdminTwoFactorRequired &&
-      user.roleKey === SYSTEM_ROLES.SUPER_ADMIN &&
-      !user.twoFactorEnabled
-    ) {
-      throw AppException.forbidden(
-        'TWO_FACTOR_SETUP_REQUIRED',
-        'SUPER_ADMIN uchun ikki bosqichli himoyani ulash majburiy',
       );
     }
   }

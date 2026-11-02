@@ -1,4 +1,5 @@
 import { isAxiosError } from 'axios';
+import { isMiniAppSession } from '@/features/telegram/lib/web-app';
 import { api } from '@/lib/api-client';
 import { ApiError, toApiError } from '@/lib/api-error';
 import type { ApiErrorBody } from '@/types/api';
@@ -26,6 +27,15 @@ export async function downloadFile(url: string, fallbackName: string): Promise<v
     const response = await api.get<Blob>(url, { responseType: 'blob', timeout: 60_000 });
     const disposition = String(response.headers['content-disposition'] ?? '');
     const filename = FILENAME.exec(disposition)?.[1] ?? fallbackName;
+
+    // Telegram WebView `<a download>` ni bajarmaydi — fayl tizimning "ulashish" oynasiga beriladi.
+    if (isMiniAppSession()) {
+      const file = new File([response.data], filename, { type: response.data.type });
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file] });
+        return;
+      }
+    }
 
     const objectUrl = URL.createObjectURL(response.data);
     const link = document.createElement('a');

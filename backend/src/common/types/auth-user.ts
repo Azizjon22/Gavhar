@@ -11,7 +11,6 @@ export interface AuthUser {
   roleName: string;
   permissions: string[];
   mustChangePassword: boolean;
-  twoFactorEnabled: boolean;
   sessionId: string;
 }
 

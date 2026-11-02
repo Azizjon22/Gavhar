@@ -13,10 +13,9 @@ import { DEV_LOGIN_EMAIL_DOMAIN } from '@/modules/auth/auth.constants';
 import { AuthContextService } from '@/modules/auth/services/auth-context.service';
 import { LoginAttemptsService } from '@/modules/auth/services/login-attempts.service';
 import { SessionsService } from '@/modules/auth/services/sessions.service';
-import { TwoFactorService } from '@/modules/auth/services/two-factor.service';
 import { CreateUserDto, ListUsersDto, ResetUserPasswordDto, UpdateUserDto } from './dto/user.dto';
 
-/** Tashqariga chiqadigan maydonlar — parol hash'i va 2FA siri hech qachon qaytmaydi. */
+/** Tashqariga chiqadigan maydonlar — parol hash'i hech qachon qaytmaydi. */
 const USER_SELECT = {
   id: true,
   email: true,
@@ -24,7 +23,6 @@ const USER_SELECT = {
   phone: true,
   status: true,
   mustChangePassword: true,
-  twoFactorEnabled: true,
   lastLoginAt: true,
   lastLoginIp: true,
   createdAt: true,
@@ -56,7 +54,6 @@ export class UsersService {
     private readonly passwords: PasswordService,
     private readonly sessions: SessionsService,
     private readonly authContext: AuthContextService,
-    private readonly twoFactor: TwoFactorService,
     private readonly loginAttempts: LoginAttemptsService,
     private readonly audit: AuditService,
   ) {}
@@ -242,7 +239,7 @@ export class UsersService {
    * SUPER_ADMIN'ni hech kim interfeys orqali tiklay olmaydi — bu yo'l serverga
    * kirish huquqi bor egasi uchun. Yangi vaqtinchalik parolni qaytaradi.
    */
-  async recoverAccess(email: string, options: { resetTwoFactor?: boolean } = {}) {
+  async recoverAccess(email: string) {
     const user = await this.prisma.user.findFirst({
       where: { email: email.trim().toLowerCase(), deletedAt: null },
       select: USER_SELECT,
@@ -251,15 +248,11 @@ export class UsersService {
 
     const temporaryPassword = generateTemporaryPassword();
     await this.applyPasswordReset(user, temporaryPassword, { via: 'server-console' });
-    if (options.resetTwoFactor && user.twoFactorEnabled) {
-      await this.twoFactor.adminReset(user.id);
-    }
     return {
       email: user.email,
       fullName: user.fullName,
       role: user.role.name,
       temporaryPassword,
-      twoFactorReset: options.resetTwoFactor === true && user.twoFactorEnabled,
     };
   }
 
@@ -292,17 +285,6 @@ export class UsersService {
     await this.loginAttempts.unlock(user.email);
   }
 
-  async resetTwoFactor(id: string, actor: AuthUser): Promise<void> {
-    if (id === actor.id) {
-      throw AppException.badRequest(
-        'CANNOT_MODIFY_SELF',
-        "O'z 2FA sozlamangizni profil sahifasida boshqaring",
-      );
-    }
-    await this.findOne(id);
-    await this.twoFactor.adminReset(id);
-  }
-
   async remove(id: string, actor: AuthUser): Promise<void> {
     if (id === actor.id) {
       throw AppException.badRequest('CANNOT_MODIFY_SELF', "O'z hisobingizni o'chira olmaysiz");
@@ -322,11 +304,8 @@ export class UsersService {
           status: UserStatus.BLOCKED,
           // Email keyinchalik yangi foydalanuvchi uchun bo'shaydi.
           email: `${before.email}#deleted-${deletedAt.getTime()}`,
-          twoFactorEnabled: false,
-          totpSecretEnc: null,
         },
       });
-      await tx.backupCode.deleteMany({ where: { userId: id } });
       await this.audit.log({ action: 'user.delete', resource: 'user', resourceId: id, before }, tx);
     }, SERIALIZABLE);
 

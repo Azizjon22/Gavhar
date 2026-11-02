@@ -2,7 +2,7 @@ import { type InputHTMLAttributes, forwardRef } from 'react';
 import { cn } from '@/lib/utils';
 
 export const inputClasses = cn(
-  'flex h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm shadow-xs',
+  'flex h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-base shadow-xs sm:text-sm',
   'transition-[border-color,box-shadow] duration-200 outline-none',
   'placeholder:text-muted-foreground/70',
   'focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25',

@@ -14,6 +14,8 @@ export const telegramApi = {
   /** Bir martalik `t.me/<bot>?start=<token>` havolasi (15 daqiqa). */
   createLink: () => http.post<{ url: string; expiresAt: string }>('/telegram/link'),
   unlink: () => http.delete('/telegram/link'),
+  /** Veb-ilova tili — bot xabarlari ham shu tilda bo'ladi. */
+  setLanguage: (language: string) => http.patch('/telegram/language', { language }),
   /** Mini App ichida: Telegram imzolagan initData bilan kirish. */
   login: (initData: string) => http.post<AuthSession>('/auth/telegram', { initData }),
 };

@@ -1,4 +1,4 @@
-import { NEW_PASSWORD, SUPER_ADMIN, TestApp, totpCode } from './utils/test-app';
+import { NEW_PASSWORD, SUPER_ADMIN, TestApp } from './utils/test-app';
 
 describe('Auth (e2e)', () => {
   let t: TestApp;
@@ -75,7 +75,7 @@ describe('Auth (e2e)', () => {
       expect(refreshCookie).toMatch(/HttpOnly/i);
       expect(refreshCookie).toMatch(/SameSite=Strict/i);
       expect(refreshCookie).toMatch(/Path=\/api\/v1\/auth/);
-      expect(JSON.stringify(res.body)).not.toMatch(/passwordHash|refreshToken|totpSecret/);
+      expect(JSON.stringify(res.body)).not.toMatch(/passwordHash|refreshToken/);
       expect(res.body.data.expiresIn).toBe(900);
     });
 
@@ -91,13 +91,12 @@ describe('Auth (e2e)', () => {
   });
 
   describe('birinchi kirish', () => {
-    it('SUPER_ADMIN parolni almashtirmaguncha va 2FA ulamaguncha tizimdan foydalana olmaydi', async () => {
+    it('SUPER_ADMIN parolni almashtirmaguncha tizimdan foydalana olmaydi; QR so‘ralmaydi', async () => {
       const { agent, auth } = await t.login(SUPER_ADMIN.email, SUPER_ADMIN.password);
 
       const me = await agent.get('/api/v1/auth/me').set(auth).expect(200);
       expect(me.body.data).toMatchObject({
         mustChangePassword: true,
-        mustSetupTwoFactor: true,
         role: { key: 'SUPER_ADMIN' },
       });
 
@@ -117,116 +116,7 @@ describe('Auth (e2e)', () => {
         .send({ currentPassword: SUPER_ADMIN.password, newPassword: NEW_PASSWORD })
         .expect(204);
 
-      const needs2fa = await agent.get('/api/v1/users').set(auth).expect(403);
-      expect(needs2fa.body.error.code).toBe('TWO_FACTOR_SETUP_REQUIRED');
-
-      const setup = await agent.post('/api/v1/auth/2fa/setup').set(auth).expect(200);
-      expect(setup.body.data.qrCodeDataUrl).toMatch(/^data:image\/png;base64,/);
-      expect(setup.body.data.otpauthUrl).toContain('otpauth://totp/Gavhar');
-
-      await agent.post('/api/v1/auth/2fa/enable').set(auth).send({ code: '000000' }).expect(400);
-
-      const enabled = await agent
-        .post('/api/v1/auth/2fa/enable')
-        .set(auth)
-        .send({ code: totpCode(setup.body.data.secret) })
-        .expect(200);
-      expect(enabled.body.data.backupCodes).toHaveLength(10);
-
       await agent.get('/api/v1/users').set(auth).expect(200);
-    });
-
-    it('TOTP siri bazada shifrlangan, zaxira kodlar hash holida saqlanadi', async () => {
-      const admin = await t.activateSuperAdmin();
-      const user = await t.prisma.user.findFirstOrThrow({ where: { email: SUPER_ADMIN.email } });
-      const codes = await t.prisma.backupCode.findMany({ where: { userId: user.id } });
-
-      expect(user.totpSecretEnc).toMatch(/^v1\./);
-      expect(user.totpSecretEnc).not.toContain(admin.totpSecret);
-      expect(user.passwordHash).toMatch(/^\$argon2id\$v=19\$/);
-      expect(user.passwordHash).toMatch(/m=65536/);
-      expect(user.passwordHash).toMatch(/t=3/);
-      expect(codes).toHaveLength(10);
-      for (const code of codes) {
-        expect(admin.backupCodes).not.toContain(code.codeHash);
-      }
-    });
-  });
-
-  describe('2FA bilan kirish', () => {
-    it("parol to'g'ri bo'lsa ham kod talab qilinadi; kod bir marta ishlaydi", async () => {
-      const admin = await t.activateSuperAdmin();
-
-      const step1 = await login(SUPER_ADMIN.email, NEW_PASSWORD).expect(200);
-      expect(step1.body.data).toEqual({
-        requiresTwoFactor: true,
-        challengeToken: expect.any(String),
-      });
-      expect(step1.headers['set-cookie']).toBeUndefined();
-
-      const { challengeToken } = step1.body.data;
-      const wrong = await t
-        .http()
-        .post('/api/v1/auth/2fa/verify')
-        .send({ challengeToken, code: '000000' })
-        .expect(401);
-      expect(wrong.body.error.code).toBe('INVALID_2FA_CODE');
-
-      // 2FA ni yoqishda ishlatilgan kod qayta ishlamaydi (replay himoyasi).
-      await t
-        .http()
-        .post('/api/v1/auth/2fa/verify')
-        .send({ challengeToken, code: totpCode(admin.totpSecret) })
-        .expect(401);
-
-      const ok = await t
-        .http()
-        .post('/api/v1/auth/2fa/verify')
-        .send({ challengeToken, code: totpCode(admin.totpSecret, 1) })
-        .expect(200);
-      expect(ok.body.data.accessToken).toEqual(expect.any(String));
-      expect(ok.body.data.user.mustSetupTwoFactor).toBe(false);
-
-      // Challenge bir martalik.
-      await t
-        .http()
-        .post('/api/v1/auth/2fa/verify')
-        .send({ challengeToken, code: admin.backupCodes[0] })
-        .expect(401);
-    });
-
-    it('zaxira kod bilan kirish mumkin, lekin har bir kod faqat bir marta', async () => {
-      const admin = await t.activateSuperAdmin();
-      const backupCode = admin.backupCodes[0] as string;
-
-      const first = await login(SUPER_ADMIN.email, NEW_PASSWORD).expect(200);
-      await t
-        .http()
-        .post('/api/v1/auth/2fa/verify')
-        .send({ challengeToken: first.body.data.challengeToken, code: backupCode.toLowerCase() })
-        .expect(200);
-
-      const second = await login(SUPER_ADMIN.email, NEW_PASSWORD).expect(200);
-      await t
-        .http()
-        .post('/api/v1/auth/2fa/verify')
-        .send({ challengeToken: second.body.data.challengeToken, code: backupCode })
-        .expect(401);
-
-      const status = await admin.agent.get('/api/v1/auth/2fa/status').set(admin.auth).expect(200);
-      expect(status.body.data).toEqual({ enabled: true, backupCodesRemaining: 9 });
-    });
-
-    it("SUPER_ADMIN 2FA ni o'chira olmaydi", async () => {
-      const admin = await t.activateSuperAdmin();
-
-      const res = await admin.agent
-        .post('/api/v1/auth/2fa/disable')
-        .set(admin.auth)
-        .send({ password: NEW_PASSWORD, code: totpCode(admin.totpSecret, 1) })
-        .expect(403);
-
-      expect(res.body.error.code).toBe('TWO_FACTOR_REQUIRED_FOR_ROLE');
     });
   });
 

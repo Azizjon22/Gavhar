@@ -86,8 +86,6 @@ export class DevLoginService implements OnApplicationBootstrap {
       status: UserStatus.ACTIVE,
       deletedAt: null,
       mustChangePassword: false,
-      twoFactorEnabled: false,
-      totpSecretEnc: null,
     };
     const user = await this.prisma.user.upsert({
       where: { email },

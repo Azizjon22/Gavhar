@@ -6,8 +6,6 @@ import {
   LockOpen,
   MonitorSmartphone,
   Pencil,
-  ShieldCheck,
-  ShieldOff,
   Trash2,
   UserPlus,
 } from 'lucide-react';
@@ -50,11 +48,12 @@ import { ResetPasswordDialog } from '../components/ResetPasswordDialog';
 import { UserFormDialog } from '../components/UserFormDialog';
 import { UserSessionsDialog } from '../components/UserSessionsDialog';
 import type { ListUsersParams, User, UserStatus } from '../types/user.types';
+import { roleName } from '@/features/roles/lib/role-label';
 
 const PAGE_SIZE = 10;
 const ALL = 'all';
 
-type ConfirmAction = 'block' | 'unblock' | 'delete' | 'resetTwoFactor';
+type ConfirmAction = 'block' | 'unblock' | 'delete';
 
 const CONFIRM_ACTIONS: Record<
   ConfirmAction,
@@ -63,7 +62,6 @@ const CONFIRM_ACTIONS: Record<
   block: { run: usersApi.block, variant: 'destructive' },
   unblock: { run: usersApi.unblock, variant: 'default' },
   delete: { run: usersApi.remove, variant: 'destructive' },
-  resetTwoFactor: { run: usersApi.resetTwoFactor, variant: 'destructive' },
 };
 
 type DialogState =
@@ -142,7 +140,7 @@ export function UsersPage() {
               {/* Telefonda "Rol" va "Holat" ustunlari yashirin — ular shu yerda ko'rinadi. */}
               <div className="mt-1.5 flex flex-wrap gap-1.5 sm:hidden">
                 <Badge variant={user.role.key === SUPER_ADMIN_KEY ? 'gold' : 'secondary'}>
-                  {user.role.name}
+                  {roleName(user.role, t)}
                 </Badge>
                 {user.status === 'BLOCKED' && (
                   <Badge variant="destructive">{t('users.status.BLOCKED')}</Badge>
@@ -158,7 +156,7 @@ export function UsersPage() {
         className: 'hidden sm:table-cell',
         cell: (user) => (
           <Badge variant={user.role.key === SUPER_ADMIN_KEY ? 'gold' : 'secondary'}>
-            {user.role.name}
+            {roleName(user.role, t)}
           </Badge>
         ),
       },
@@ -171,23 +169,6 @@ export function UsersPage() {
             {t(`users.status.${user.status}`)}
           </Badge>
         ),
-      },
-      {
-        id: 'twoFactor',
-        header: t('users.columns.twoFactor'),
-        className: 'hidden lg:table-cell',
-        cell: (user) =>
-          user.twoFactorEnabled ? (
-            <span className="flex items-center gap-1.5 text-sm font-medium text-success">
-              <ShieldCheck className="size-4" />
-              {t('users.twoFactor.on')}
-            </span>
-          ) : (
-            <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-              <ShieldOff className="size-4" />
-              {t('users.twoFactor.off')}
-            </span>
-          ),
       },
       {
         id: 'lastLogin',
@@ -250,7 +231,7 @@ export function UsersPage() {
                 <SelectItem value={ALL}>{t('users.filters.allRoles')}</SelectItem>
                 {rolesQuery.data?.map((role) => (
                   <SelectItem key={role.id} value={role.id}>
-                    {role.name}
+                    {roleName(role, t)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -360,14 +341,6 @@ function UserRowActions({ user, isSelf, onSelect }: UserRowActionsProps) {
               <KeyRound />
               {t('users.actions.resetPassword')}
             </DropdownMenuItem>
-            {user.twoFactorEnabled && (
-              <DropdownMenuItem
-                onSelect={() => onSelect({ type: 'confirm', action: 'resetTwoFactor', user })}
-              >
-                <ShieldOff />
-                {t('users.actions.resetTwoFactor')}
-              </DropdownMenuItem>
-            )}
             <DropdownMenuSeparator />
             {user.status === 'ACTIVE' ? (
               <DropdownMenuItem

@@ -16,6 +16,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { errorMessage } from '@/lib/error-message';
 import { financeApi, financeKeys } from '../api/finance.api';
 import type { ExpenseCategory } from '../types/finance.types';
+import { seededName } from '@/lib/seeded-names';
 
 interface Props {
   open: boolean;
@@ -130,7 +131,9 @@ export function CategoryManagerDialog({ open, onOpenChange, categories }: Props)
                 key={category.id}
                 className="flex items-center gap-1.5 rounded-lg py-1 pr-1 pl-3 hover:bg-muted/50"
               >
-                <span className="min-w-0 flex-1 truncate text-sm font-medium">{category.name}</span>
+                <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                  {seededName(category.name)}
+                </span>
                 <Button
                   variant="ghost"
                   size="icon-sm"

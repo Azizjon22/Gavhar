@@ -2,18 +2,16 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  ArrowLeft,
   ArrowRight,
   CircleAlert,
   FlaskConical,
-  KeyRound,
   Lock,
   Mail,
   ScrollText,
   ShieldCheck,
   Users,
 } from 'lucide-react';
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -39,16 +37,10 @@ import { enterAsRole, useDevLogin } from '../api/dev-login.api';
 import { AnimatedGem } from '../components/AnimatedGem';
 import { AuthBackdrop } from '../components/AuthBackdrop';
 import { AuthHeader } from '../components/AuthHeader';
-import {
-  type LoginCodeValues,
-  type LoginValues,
-  loginCodeSchema,
-  loginSchema,
-} from '../schemas/auth.schemas';
+import { type LoginValues, loginSchema } from '../schemas/auth.schemas';
 
 /** Vaqtincha bloklash kodlari: xabar o'rniga qolgan vaqt sanab ko'rsatiladi. */
 const LOCK_CODES = new Set(['ACCOUNT_LOCKED', 'RATE_LIMITED']);
-const TOTP_PATTERN = /^\d{6}$/;
 const EASE = [0.22, 1, 0.36, 1] as const;
 
 const glassInput = cn(
@@ -195,7 +187,7 @@ function DevLoginPanel() {
   );
 }
 
-function CredentialsStep({ onChallenge }: { onChallenge: (challengeToken: string) => void }) {
+function CredentialsStep() {
   const { t } = useTranslation();
   const failure = useAuthFailure();
   const form = useForm<LoginValues>({
@@ -205,14 +197,8 @@ function CredentialsStep({ onChallenge }: { onChallenge: (challengeToken: string
 
   const mutation = useMutation({
     mutationFn: authApi.login,
-    onSuccess: (result) => {
-      if (result.requiresTwoFactor) {
-        onChallenge(result.challengeToken);
-        return;
-      }
-      // Router `GuestOnly` orqali foydalanuvchini ichkariga o'tkazadi.
-      useAuthStore.getState().setSession(result);
-    },
+    // Router `GuestOnly` orqali foydalanuvchini ichkariga o'tkazadi.
+    onSuccess: (session) => useAuthStore.getState().setSession(session),
     onError: failure.capture,
   });
 
@@ -308,116 +294,6 @@ function CredentialsStep({ onChallenge }: { onChallenge: (challengeToken: string
   );
 }
 
-interface TwoFactorStepProps {
-  challengeToken: string;
-  onBack: () => void;
-}
-
-function TwoFactorStep({ challengeToken, onBack }: TwoFactorStepProps) {
-  const { t } = useTranslation();
-  const failure = useAuthFailure();
-  const form = useForm<LoginCodeValues>({
-    resolver: zodResolver(loginCodeSchema),
-    defaultValues: { code: '' },
-  });
-
-  const mutation = useMutation({
-    mutationFn: ({ code }: LoginCodeValues) => authApi.verifyTwoFactor({ challengeToken, code }),
-    onSuccess: (session) => useAuthStore.getState().setSession(session),
-    onError: (error) => {
-      if (toApiError(error).code === 'TWO_FACTOR_CHALLENGE_EXPIRED') {
-        toast.error(errorMessage(error));
-        onBack();
-        return;
-      }
-      failure.capture(error);
-      form.setFocus('code', { shouldSelect: true });
-    },
-  });
-
-  const { mutate, isPending } = mutation;
-  const { clear: clearFailure } = failure;
-  const code = form.watch('code');
-
-  // 6 ta raqam kiritilishi bilan o'zi yuboriladi — "Tasdiqlash"ni bosish shart emas.
-  useEffect(() => {
-    if (TOTP_PATTERN.test(code) && !isPending) {
-      clearFailure();
-      mutate({ code });
-    }
-    // Faqat kod o'zgarganda: xatodan keyin o'sha kod qayta yuborilmasligi kerak.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [code]);
-
-  const submit = form.handleSubmit((values) => {
-    failure.clear();
-    mutation.mutate(values);
-  });
-
-  return (
-    <div className="grid gap-7">
-      <div className="flex flex-col items-center gap-4 text-center">
-        <span className="flex size-16 items-center justify-center rounded-2xl border border-gold/30 bg-gold/10">
-          <KeyRound className="size-7 text-gold-light" />
-        </span>
-        <div className="space-y-1.5">
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-white">
-            {t('auth.twoFactor.title')}
-          </h1>
-          <p className="text-sm leading-relaxed text-white/60">{t('auth.twoFactor.subtitle')}</p>
-        </div>
-      </div>
-
-      <Form {...form}>
-        <form onSubmit={submit} className="grid gap-5" noValidate>
-          <FormField
-            control={form.control}
-            name="code"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="sr-only">{t('auth.twoFactor.code')}</FormLabel>
-                <FormControl>
-                  <Input
-                    autoFocus
-                    autoComplete="one-time-code"
-                    inputMode="text"
-                    maxLength={20}
-                    placeholder="000000"
-                    className={cn(
-                      glassInput,
-                      'h-14 pl-3 text-center font-mono text-2xl tracking-[0.35em] placeholder:tracking-[0.35em]',
-                    )}
-                    {...field}
-                  />
-                </FormControl>
-                <p className="text-center text-xs text-white/45">
-                  {t('auth.twoFactor.backupHint')}
-                </p>
-                <FormMessage className="text-center text-red-300" />
-              </FormItem>
-            )}
-          />
-
-          <AuthAlert message={failure.message} />
-
-          <SubmitButton loading={mutation.isPending} disabled={failure.locked}>
-            {t('auth.twoFactor.submit')}
-          </SubmitButton>
-        </form>
-      </Form>
-
-      <button
-        type="button"
-        onClick={onBack}
-        className="mx-auto flex cursor-pointer items-center gap-1.5 rounded-md text-sm text-white/55 transition-colors outline-none hover:text-white focus-visible:ring-[3px] focus-visible:ring-gold/40"
-      >
-        <ArrowLeft className="size-4" />
-        {t('auth.twoFactor.back')}
-      </button>
-    </div>
-  );
-}
-
 const HERO_FEATURES = [
   { icon: ShieldCheck, key: 'security' },
   { icon: Users, key: 'roles' },
@@ -472,17 +348,9 @@ const heroItem = {
   visible: { opacity: 1, y: 0, transition: { duration: 0.7, ease: EASE } },
 };
 
-const stepTransition = {
-  initial: { opacity: 0, x: 24 },
-  animate: { opacity: 1, x: 0 },
-  exit: { opacity: 0, x: -24 },
-  transition: { duration: 0.3, ease: EASE },
-};
-
 export function LoginPage() {
   const brand = useBrand();
   const { t } = useTranslation();
-  const [challengeToken, setChallengeToken] = useState<string | null>(null);
 
   return (
     <AuthBackdrop>
@@ -502,20 +370,7 @@ export function LoginPage() {
               className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-gold-light/90 to-transparent"
               aria-hidden="true"
             />
-            <AnimatePresence mode="wait" initial={false}>
-              {challengeToken ? (
-                <motion.div key="two-factor" {...stepTransition}>
-                  <TwoFactorStep
-                    challengeToken={challengeToken}
-                    onBack={() => setChallengeToken(null)}
-                  />
-                </motion.div>
-              ) : (
-                <motion.div key="credentials" {...stepTransition}>
-                  <CredentialsStep onChallenge={setChallengeToken} />
-                </motion.div>
-              )}
-            </AnimatePresence>
+            <CredentialsStep />
           </div>
         </motion.section>
       </main>

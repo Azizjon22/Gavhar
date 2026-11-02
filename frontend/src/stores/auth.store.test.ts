@@ -12,9 +12,6 @@ const profile = (overrides: Partial<AuthProfile> = {}): AuthProfile => ({
   role: { id: 'r1', key: 'CUSTOM_KASSIR', name: 'Kassir' },
   permissions: ['finance:read', 'finance:create'],
   mustChangePassword: false,
-  twoFactorEnabled: false,
-  twoFactorRequired: false,
-  mustSetupTwoFactor: false,
   ...overrides,
 });
 
@@ -42,11 +39,8 @@ describe('hasPermissions', () => {
 });
 
 describe('requiredSetupPath', () => {
-  it('avval parol, keyin 2FA', () => {
-    expect(requiredSetupPath(profile({ mustChangePassword: true, mustSetupTwoFactor: true }))).toBe(
-      ROUTES.setupPassword,
-    );
-    expect(requiredSetupPath(profile({ mustSetupTwoFactor: true }))).toBe(ROUTES.setupTwoFactor);
+  it('parol almashtirilmagan bo‘lsa — parol sahifasi', () => {
+    expect(requiredSetupPath(profile({ mustChangePassword: true }))).toBe(ROUTES.setupPassword);
   });
 
   it("cheklov bo'lmasa null", () => {

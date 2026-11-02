@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import { EventStatus, Prisma, ShoppingListStatus, UserStatus } from '@prisma/client';
+import { EventStatus, Prisma, ShoppingListStatus, UserStatus, WarehouseUnit } from '@prisma/client';
 import { Redis } from 'ioredis';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { randomToken, sha256Hex } from '@/common/crypto/token.util';
@@ -7,17 +7,20 @@ import { AppException } from '@/common/errors/app.exception';
 import { SYSTEM_ROLES } from '@/common/permissions/permission-catalog';
 import { AuthUser } from '@/common/types/auth-user';
 import { addDays, localDate, startOfLocalDay } from '@/common/utils/app-date.util';
-import { UNIT_LABELS, quantityString } from '@/common/utils/quantity.util';
+import { Lang, toLang } from '@/common/utils/lang.util';
+import { unitLabel } from '@/common/utils/quantity.util';
 import { AppConfigService } from '@/config/app-config.service';
 import { PrismaService } from '@/infrastructure/prisma/prisma.service';
 import { REDIS_CLIENT } from '@/infrastructure/redis/redis.constants';
 import { AuditService } from '@/modules/audit/audit.service';
 import { monthlyFinancials } from '@/modules/dashboard/monthly-financials';
 import { TelegramApi } from './telegram.api';
+import { BOT_TEXT, dayText, fmtQuantity, fmtSom, monthTitle } from './telegram.i18n';
 
 interface TgMessage {
   message_id: number;
   chat: { id: number; type: string };
+  from?: { language_code?: string };
   text?: string;
 }
 
@@ -44,8 +47,20 @@ interface ListMessages {
 interface LinkedAccount {
   id: string;
   fullName: string;
+  lang: Lang;
   isSuperAdmin: boolean;
   can: (permission: string) => boolean;
+}
+
+/** Xabar oluvchi: har kim o'z tilida oladi. */
+interface Recipient {
+  chatId: string;
+  lang: Lang;
+}
+
+interface BotMessage {
+  text: string;
+  buttons?: LinkButton[];
 }
 
 /** Profil sahifasidagi havola qancha vaqt amal qiladi. */
@@ -53,29 +68,6 @@ const LINK_TTL_SECONDS = 15 * 60;
 /** Mini App ma'lumoti shundan eski bo'lsa qabul qilinmaydi. */
 const INIT_DATA_MAX_AGE_SECONDS = 24 * 60 * 60;
 const linkKey = (token: string) => `telegram:link:${sha256Hex(token)}`;
-
-const MONTHS = [
-  'yanvar',
-  'fevral',
-  'mart',
-  'aprel',
-  'may',
-  'iyun',
-  'iyul',
-  'avgust',
-  'sentabr',
-  'oktabr',
-  'noyabr',
-  'dekabr',
-];
-
-const fmtSom = (value: Prisma.Decimal | number | null | undefined): string =>
-  `${Math.round(Number(value ?? 0))
-    .toString()
-    .replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} so'm`;
-
-const fmtQuantity = (value: Prisma.Decimal, unit: keyof typeof UNIT_LABELS): string =>
-  `${quantityString(value).replace('.', ',')} ${UNIT_LABELS[unit]}`;
 
 const LIST_INCLUDE = {
   items: { orderBy: { sortOrder: 'asc' } },
@@ -235,10 +227,20 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
       data: { telegramChatId: null, telegramLinkedAt: null },
     });
     await this.audit.log({ action: 'telegram.unlink', resource: 'user', resourceId: actor.id });
-    await this.send(
-      user.telegramChatId,
-      'Bot hisobingizdan uzildi. Qayta ulash uchun Gavhar tizimidagi Profil sahifasiga kiring.',
-    );
+    await this.send(user.telegramChatId, BOT_TEXT[toLang(user.language)].unlinkedFromProfile);
+  }
+
+  /** Veb-ilovadagi til: bot xabarlari, buyruqlar va menyu tugmasi ham shu tilga o'tadi. */
+  async setLanguage(actor: AuthUser, language: Lang): Promise<void> {
+    const user = await this.prisma.user.update({
+      where: { id: actor.id },
+      data: { language },
+      select: { telegramChatId: true },
+    });
+    if (!this.enabled || !user.telegramChatId) return;
+    const chatId = Number(user.telegramChatId);
+    const linked = await this.linkedAccount(chatId);
+    if (linked) await this.syncChatMenu(chatId, linked);
   }
 
   // ── Mini App ────────────────────────────────────────────────────────────
@@ -350,8 +352,15 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
     return this.deliver('sendMessage', { chat_id: chatId }, text, [buttons].flat());
   }
 
-  private async edit(refs: MessageRef[], text: string, buttons: LinkButton[]): Promise<void> {
+  private async edit(refs: MessageRef[], render: (lang: Lang) => BotMessage): Promise<void> {
+    if (refs.length === 0) return;
+    const users = await this.prisma.user.findMany({
+      where: { telegramChatId: { in: refs.map((ref) => ref.chatId) } },
+      select: { telegramChatId: true, language: true },
+    });
+    const langs = new Map(users.map((user) => [user.telegramChatId, toLang(user.language)]));
     for (const ref of refs) {
+      const { text, buttons = [] } = render(langs.get(ref.chatId) ?? 'uz');
       await this.deliver(
         'editMessageText',
         { chat_id: ref.chatId, message_id: ref.messageId },
@@ -394,30 +403,30 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
     const chatId = message.chat.id;
     const text = (message.text ?? '').trim();
     const [command = '', argument = ''] = text.split(/\s+/, 2);
+    // Hisob ulanmagan bo'lsa, Telegram ilovasining tili ishlatiladi.
+    const guestText = BOT_TEXT[toLang(message.from?.language_code)];
 
     if (command === '/start') {
       if (argument) {
-        await this.linkByToken(chatId, argument);
+        await this.linkByToken(chatId, argument, guestText.linkExpired);
         return;
       }
       const linked = await this.linkedAccount(chatId);
       if (linked) {
-        await this.greet(chatId, linked, `${linked.fullName}, siz ulangansiz.`);
+        await this.greet(chatId, linked, BOT_TEXT[linked.lang].alreadyLinked(linked.fullName));
         return;
       }
-      await this.send(
-        chatId,
-        "Assalomu alaykum! Bu — Gavhar to'yxonasining ichki boti.\n\n" +
-          "Ulash uchun Gavhar tizimiga kiring → Profil → «Telegram'ni ulash» tugmasini bosing.",
-      );
+      await this.send(chatId, guestText.welcome);
       return;
     }
 
     const linked = await this.linkedAccount(chatId);
     if (!linked) {
-      await this.send(chatId, 'Avval Gavhar tizimidagi Profil sahifasidan botni ulang.');
+      await this.send(chatId, guestText.linkFirst);
       return;
     }
+    const { lang } = linked;
+    const texts = BOT_TEXT[lang];
 
     switch (command) {
       case '/chiqish':
@@ -431,20 +440,20 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
           resourceId: linked.id,
           actor: { id: linked.id },
         });
-        await this.send(chatId, 'Bot hisobingizdan uzildi. Qayta ulash — Profil sahifasidan.');
+        await this.send(chatId, texts.unlinked);
         return;
       case '/toylar':
         if (this.allowed(linked, 'toylar'))
-          await this.send(chatId, await this.upcomingEventsText());
-        else await this.send(chatId, 'Bu buyruq sizga ochiq emas.');
+          await this.send(chatId, await this.upcomingEventsText(lang));
+        else await this.send(chatId, texts.denied);
         return;
       case '/ombor':
-        if (this.allowed(linked, 'ombor')) await this.send(chatId, await this.lowStockText());
-        else await this.send(chatId, 'Bu buyruq faqat omborga ruxsati borlar uchun.');
+        if (this.allowed(linked, 'ombor')) await this.send(chatId, await this.lowStockText(lang));
+        else await this.send(chatId, texts.deniedStock);
         return;
       case '/hisobot':
-        if (this.allowed(linked, 'hisobot')) await this.send(chatId, await this.monthlyText());
-        else await this.send(chatId, 'Bu buyruq faqat moliyaga ruxsati borlar uchun.');
+        if (this.allowed(linked, 'hisobot')) await this.send(chatId, await this.monthlyText(lang));
+        else await this.send(chatId, texts.deniedFinance);
         return;
       case '/tekshir':
         await this.check(chatId, linked);
@@ -454,7 +463,7 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async linkByToken(chatId: number, token: string): Promise<void> {
+  private async linkByToken(chatId: number, token: string, expiredText: string): Promise<void> {
     const userId = await this.redis.getdel(linkKey(token));
     const user = userId
       ? await this.prisma.user.findFirst({
@@ -462,10 +471,7 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
         })
       : null;
     if (!user) {
-      await this.send(
-        chatId,
-        'Havola eskirgan yoki allaqachon ishlatilgan. Profil sahifasidan yangisini oling.',
-      );
+      await this.send(chatId, expiredText);
       return;
     }
     const id = String(chatId);
@@ -490,10 +496,10 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
       );
     });
     const linked = await this.linkedAccount(chatId);
-    if (linked) await this.greet(chatId, linked, `✅ ${linked.fullName}, bot hisobingizga ulandi.`);
+    if (linked) await this.greet(chatId, linked, BOT_TEXT[linked.lang].linkedNow(linked.fullName));
   }
 
-  private async greet(chatId: number, linked: LinkedAccount, title: string): Promise<void> {
+  private async syncChatMenu(chatId: number, linked: LinkedAccount): Promise<void> {
     await this.api
       .call('setMyCommands', {
         commands: this.commandsFor(linked),
@@ -501,6 +507,10 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
       })
       .catch(() => undefined);
     await this.setMenuButton(chatId, linked);
+  }
+
+  private async greet(chatId: number, linked: LinkedAccount, title: string): Promise<void> {
+    await this.syncChatMenu(chatId, linked);
     await this.send(chatId, `${title}\n\n${this.commandsHint(linked)}`, this.homeButton(linked));
   }
 
@@ -515,6 +525,7 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
     return {
       id: user.id,
       fullName: user.fullName,
+      lang: toLang(user.language),
       isSuperAdmin,
       can: (permission) => isSuperAdmin || keys.has(permission),
     };
@@ -534,18 +545,17 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
   }
 
   private commandsFor(linked: LinkedAccount) {
+    const { commands } = BOT_TEXT[linked.lang];
     return [
       ...(this.allowed(linked, 'toylar')
-        ? [{ command: 'toylar', description: "Yaqin kunlardagi to'ylar" }]
+        ? [{ command: 'toylar', description: commands.toylar }]
         : []),
-      { command: 'tekshir', description: 'Eslatmalarni hozir tekshirish' },
-      ...(this.allowed(linked, 'ombor')
-        ? [{ command: 'ombor', description: 'Kam qolgan mahsulotlar' }]
-        : []),
+      { command: 'tekshir', description: commands.tekshir },
+      ...(this.allowed(linked, 'ombor') ? [{ command: 'ombor', description: commands.ombor }] : []),
       ...(this.allowed(linked, 'hisobot')
-        ? [{ command: 'hisobot', description: 'Shu oy tushum va foyda' }]
+        ? [{ command: 'hisobot', description: commands.hisobot }]
         : []),
-      { command: 'chiqish', description: 'Botdan uzish' },
+      { command: 'chiqish', description: commands.chiqish },
     ];
   }
 
@@ -558,7 +568,8 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
   /** Oshpazga — oshpaz ilovasi, qolganlarga — bozorlik bo'limi. https bo'lsa Mini App. */
   private homeButton(linked: LinkedAccount): LinkButton {
     const cook = this.isCook(linked);
-    return this.link(cook ? '/kitchen' : '/shopping', cook ? 'Oshpaz ilovasi' : "Bozorlik bo'limi");
+    const texts = BOT_TEXT[linked.lang];
+    return this.link(cook ? '/kitchen' : '/shopping', cook ? texts.cookApp : texts.shoppingSection);
   }
 
   private link(path: string, text: string): LinkButton {
@@ -570,7 +581,7 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
 
   // ── Kimga yuboriladi ────────────────────────────────────────────────────
 
-  private async chats(where: Prisma.UserWhereInput): Promise<string[]> {
+  private async chats(where: Prisma.UserWhereInput): Promise<Recipient[]> {
     const users = await this.prisma.user.findMany({
       where: {
         ...where,
@@ -578,9 +589,19 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
         status: UserStatus.ACTIVE,
         telegramChatId: { not: null },
       },
-      select: { telegramChatId: true },
+      select: { telegramChatId: true, language: true },
     });
-    return users.flatMap((user) => (user.telegramChatId ? [user.telegramChatId] : []));
+    return users.flatMap((user) =>
+      user.telegramChatId ? [{ chatId: user.telegramChatId, lang: toLang(user.language) }] : [],
+    );
+  }
+
+  private async recipient(chatId: string): Promise<Recipient> {
+    const user = await this.prisma.user.findFirst({
+      where: { telegramChatId: chatId },
+      select: { language: true },
+    });
+    return { chatId, lang: toLang(user?.language) };
   }
 
   private superAdminChats() {
@@ -609,9 +630,10 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  private async toChats(chats: string[], text: string, buttons: LinkButton[] = []) {
+  private async toChats(chats: Recipient[], render: (lang: Lang) => BotMessage) {
     const refs: MessageRef[] = [];
-    for (const chatId of chats) {
+    for (const { chatId, lang } of chats) {
+      const { text, buttons = [] } = render(lang);
       const messageId = await this.send(chatId, text, buttons);
       if (messageId) refs.push({ chatId, messageId });
     }
@@ -630,9 +652,9 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
     return parts;
   }
 
-  private dayLabel(instant: Date): string {
+  private dayLabel(instant: Date, lang: Lang): string {
     const [, month = '1', day = '1'] = localDate(instant, this.timeZone).split('-');
-    return `${Number(day)}-${MONTHS[Number(month) - 1]}`;
+    return dayText(lang, Number(month), Number(day));
   }
 
   private eventLabel(event: {
@@ -667,7 +689,7 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
     if (linked.isSuperAdmin) sent = await this.remindSuperAdmins(id);
     else if (linked.can('shopping:purchase')) sent = await this.remindPurchasers(id);
     else if (linked.can('shopping:create')) sent = await this.remindCooks(id);
-    if (sent === 0) await this.send(chatId, "Hozircha sizdan kutilayotgan ish yo'q. ✅");
+    if (sent === 0) await this.send(chatId, BOT_TEXT[linked.lang].nothingPending);
   }
 
   /** Ertangi to'ylardan bozorligi yozilmaganlari — har bir ulangan oshpazga. */
@@ -687,18 +709,23 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
       orderBy: { startAt: 'asc' },
     });
     if (events.length === 0) return 0;
-    const chats = onlyChatId ? [onlyChatId] : await this.cookChats();
+    const chats = onlyChatId ? [await this.recipient(onlyChatId)] : await this.cookChats();
 
     let sent = 0;
     for (const event of events) {
       const dishes = [event.firstDish, event.secondDish].filter(Boolean).join(', ');
-      const text =
-        `🛒 Ertaga to'y bor — ${this.dayLabel(event.startAt)}, soat ${this.clock(event.startAt)}\n\n` +
-        `${this.eventLabel(event)}\n${event.guestCount} mehmon` +
-        (dishes ? `\nTaomlar: ${dishes}` : '') +
-        `\n\nShu to'y uchun bozorlik yozishingiz kerak.`;
-      const button = this.link(`/kitchen/shopping?event=${event.id}`, 'Bozorlik yozish');
-      sent += (await this.toChats(chats, text, [button])).length;
+      const refs = await this.toChats(chats, (lang) => {
+        const texts = BOT_TEXT[lang];
+        return {
+          text:
+            `${texts.tomorrowEvent(this.dayLabel(event.startAt, lang), this.clock(event.startAt))}\n\n` +
+            `${this.eventLabel(event)}\n${texts.guests(event.guestCount)}` +
+            (dishes ? `\n${texts.dishes(dishes)}` : '') +
+            `\n\n${texts.writeShoppingCall}`,
+          buttons: [this.link(`/kitchen/shopping?event=${event.id}`, texts.writeShopping)],
+        };
+      });
+      sent += refs.length;
     }
     return sent;
   }
@@ -711,17 +738,24 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
       orderBy: { createdAt: 'asc' },
     });
     if (lists.length === 0) return 0;
-    const rows = lists.slice(0, 10).map((list) => {
-      const what = list.event
-        ? `${this.eventLabel(list.event)} (${this.dayLabel(list.event.startAt)})`
-        : 'Umumiy bozorlik';
-      return `• ${what} — ${list._count.items} ta mahsulot, ${list.createdByName}`;
+    const shown = lists.slice(0, 10);
+    const chats = onlyChatId ? [await this.recipient(onlyChatId)] : await this.superAdminChats();
+    const refs = await this.toChats(chats, (lang) => {
+      const texts = BOT_TEXT[lang];
+      const rows = shown.map((list) => {
+        const what = list.event
+          ? `${this.eventLabel(list.event)} (${this.dayLabel(list.event.startAt, lang)})`
+          : texts.generalShopping;
+        return `• ${what} — ${texts.products(list._count.items)}, ${list.createdByName}`;
+      });
+      return {
+        text:
+          `${texts.listsUnseen(lists.length)}\n\n${rows.join('\n')}` +
+          (lists.length > rows.length ? `\n${texts.andMore(lists.length - rows.length)}` : ''),
+        buttons: [this.listsButton(lang)],
+      };
     });
-    const text =
-      `📋 ${lists.length} ta bozorlik ro'yxati hali ko'rilmagan:\n\n${rows.join('\n')}` +
-      (lists.length > rows.length ? `\n… va yana ${lists.length - rows.length} ta` : '');
-    const chats = onlyChatId ? [onlyChatId] : await this.superAdminChats();
-    return (await this.toChats(chats, text, [this.listsButton()])).length;
+    return refs.length;
   }
 
   /** Xaridchiga yuborilgan, hali to'liq olinmagan ro'yxatlar. */
@@ -732,23 +766,26 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
       orderBy: { approvedAt: 'asc' },
     });
     if (lists.length === 0) return 0;
+    const { lang } = await this.recipient(onlyChatId);
+    const texts = BOT_TEXT[lang];
     const rows = lists
       .slice(0, 10)
       .map(
         (list) =>
-          `• ${list.event ? this.eventLabel(list.event) : 'Umumiy bozorlik'} — ${list._count.items} ta mahsulot`,
+          `• ${list.event ? this.eventLabel(list.event) : texts.generalShopping} — ${texts.products(list._count.items)}`,
       );
     await this.send(
       onlyChatId,
-      `🛍 ${lists.length} ta ro'yxat xarid qilinishi kerak:\n\n${rows.join('\n')}`,
-      this.listsButton(),
+      `${texts.listsToBuy(lists.length)}\n\n${rows.join('\n')}`,
+      this.listsButton(lang),
     );
     return 1;
   }
 
   // ── Buyruqlar ───────────────────────────────────────────────────────────
 
-  private async upcomingEventsText(): Promise<string> {
+  private async upcomingEventsText(lang: Lang): Promise<string> {
+    const texts = BOT_TEXT[lang];
     const events = await this.prisma.event.findMany({
       where: {
         deletedAt: null,
@@ -759,82 +796,89 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
       orderBy: { startAt: 'asc' },
       take: 10,
     });
-    if (events.length === 0) return "Yaqin kunlarda rejadagi to'y yo'q.";
+    if (events.length === 0) return texts.noUpcoming;
     const rows = events.map((event) => {
-      const mark = event.status === EventStatus.REQUEST ? ' (kutilmoqda)' : '';
-      return `• ${this.dayLabel(event.startAt)}, ${this.clock(event.startAt)} — ${this.eventLabel(event)}, ${event.guestCount} mehmon${mark}`;
+      const mark = event.status === EventStatus.REQUEST ? texts.pendingMark : '';
+      return `• ${this.dayLabel(event.startAt, lang)}, ${this.clock(event.startAt)} — ${this.eventLabel(event)}, ${texts.guests(event.guestCount)}${mark}`;
     });
-    return `📅 Yaqin to'ylar:\n\n${rows.join('\n')}`;
+    return `${texts.upcomingTitle}\n\n${rows.join('\n')}`;
   }
 
-  private async lowStockText(): Promise<string> {
+  private async lowStockText(lang: Lang): Promise<string> {
+    const texts = BOT_TEXT[lang];
     const items = await this.prisma.$queryRaw<
       {
         name: string;
         quantity: Prisma.Decimal;
         min_quantity: Prisma.Decimal;
-        unit: keyof typeof UNIT_LABELS;
+        unit: WarehouseUnit;
       }[]
     >`SELECT name, quantity, min_quantity, unit FROM warehouse_items
       WHERE deleted_at IS NULL AND min_quantity > 0 AND quantity <= min_quantity
       ORDER BY name LIMIT 30`;
-    if (items.length === 0) return "Omborda kam qolgan mahsulot yo'q. ✅";
-    const rows = items.map(
-      (item) =>
-        `• ${item.name} — ${fmtQuantity(new Prisma.Decimal(item.quantity), item.unit)} qoldi (chegara: ${fmtQuantity(new Prisma.Decimal(item.min_quantity), item.unit)})`,
+    if (items.length === 0) return texts.noLowStock;
+    const rows = items.map((item) =>
+      texts.lowStockRow(
+        item.name,
+        fmtQuantity(lang, new Prisma.Decimal(item.quantity), item.unit),
+        fmtQuantity(lang, new Prisma.Decimal(item.min_quantity), item.unit),
+      ),
     );
-    return `📦 Kam qolgan mahsulotlar:\n\n${rows.join('\n')}`;
+    return `${texts.lowStockTitle}\n\n${rows.join('\n')}`;
   }
 
-  private async monthlyText(): Promise<string> {
+  private async monthlyText(lang: Lang): Promise<string> {
+    const { report } = BOT_TEXT[lang];
     const summary = await monthlyFinancials(this.prisma, this.timeZone);
     const [year = '', month = '1'] = localDate(new Date(), this.timeZone).split('-');
     return (
-      `💰 ${MONTHS[Number(month) - 1]} ${year}:\n\n` +
-      `To'ylar: ${summary.eventCount} ta\n` +
-      `Kutilayotgan tushum: ${fmtSom(Number(summary.totalExpected))}\n` +
-      `Olingan pul: ${fmtSom(Number(summary.totalCollected))}\n` +
-      `Qarzdorlik: ${fmtSom(Number(summary.totalOutstanding))}\n` +
-      `Xarajatlar: ${fmtSom(Number(summary.totalExpenses))}\n` +
-      `Sof foyda: ${fmtSom(Number(summary.netProfit))}`
+      `💰 ${monthTitle(lang, Number(month), year)}:\n\n` +
+      `${report.events(summary.eventCount)}\n` +
+      `${report.expected}: ${fmtSom(lang, Number(summary.totalExpected))}\n` +
+      `${report.collected}: ${fmtSom(lang, Number(summary.totalCollected))}\n` +
+      `${report.outstanding}: ${fmtSom(lang, Number(summary.totalOutstanding))}\n` +
+      `${report.expenses}: ${fmtSom(lang, Number(summary.totalExpenses))}\n` +
+      `${report.profit}: ${fmtSom(lang, Number(summary.netProfit))}`
     );
   }
 
   // ── Bozorlik e'lonlari ──────────────────────────────────────────────────
 
-  private listsButton(): LinkButton {
-    return this.link('/shopping', 'Bozorlikni ochish');
+  private listsButton(lang: Lang): LinkButton {
+    return this.link('/shopping', BOT_TEXT[lang].openShopping);
   }
 
   private loadList(id: string) {
     return this.prisma.shoppingList.findUnique({ where: { id }, include: LIST_INCLUDE });
   }
 
-  private listHead(list: ListRecord): string {
+  private listHead(list: ListRecord, lang: Lang): string {
+    const texts = BOT_TEXT[lang];
     const event = list.event
-      ? `${this.eventLabel(list.event)} — ${this.dayLabel(list.event.startAt)}, ${list.event.guestCount} mehmon`
-      : 'Umumiy bozorlik (to‘yga bog‘lanmagan)';
-    return `${event}\nYozgan: ${list.createdByName}`;
+      ? `${this.eventLabel(list.event)} — ${this.dayLabel(list.event.startAt, lang)}, ${texts.guests(list.event.guestCount)}`
+      : texts.generalShoppingLong;
+    return `${event}\n${texts.author(list.createdByName)}`;
   }
 
   /** Nima olinadi; super admin o'zgartirgan miqdorlar belgilanadi. */
-  private itemRows(list: ListRecord): string {
+  private itemRows(list: ListRecord, lang: Lang): string {
+    const texts = BOT_TEXT[lang];
     const rows = list.items.slice(0, 40).map((item) => {
       let mark = '';
-      if (item.requestedQuantity === null) mark = " (qo'shildi)";
+      if (item.requestedQuantity === null) mark = texts.addedMark;
       else if (!item.requestedQuantity.eq(item.quantity)) {
-        mark = ` (oshpaz: ${fmtQuantity(item.requestedQuantity, item.unit)})`;
+        mark = texts.cookMark(fmtQuantity(lang, item.requestedQuantity, item.unit));
       }
-      return `• ${item.name} — ${fmtQuantity(item.quantity, item.unit)}${mark}`;
+      return `• ${item.name} — ${fmtQuantity(lang, item.quantity, item.unit)}${mark}`;
     });
-    if (list.items.length > rows.length)
-      rows.push(`… va yana ${list.items.length - rows.length} ta`);
+    if (list.items.length > rows.length) rows.push(texts.andMore(list.items.length - rows.length));
     return rows.join('\n');
   }
 
-  private submittedText(list: ListRecord): string {
+  private submittedText(list: ListRecord, lang: Lang): string {
+    const texts = BOT_TEXT[lang];
     if (list.deletedAt) {
-      return `❌ Bozorlik ro'yxati bekor qilindi\n\n${this.listHead(list)}`;
+      return `${texts.listCancelled}\n\n${this.listHead(list, lang)}`;
     }
     const sent =
       list.status !== ShoppingListStatus.SUBMITTED && list.status !== ShoppingListStatus.REVIEWED;
@@ -842,35 +886,36 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
       (item) => item.requestedQuantity === null || !item.requestedQuantity.eq(item.quantity),
     );
     const title = sent
-      ? "✅ Bozorlik ro'yxati adminga yuborildi"
-      : `🛒 Yangi bozorlik ro'yxati${edited ? '\n✏️ Tahrirlangan' : ''}`;
-    return `${title}\n\n${this.listHead(list)}\n\n${this.itemRows(list)}`;
+      ? texts.listSent
+      : `${texts.listNew}${edited ? `\n${texts.listEdited}` : ''}`;
+    return `${title}\n\n${this.listHead(list, lang)}\n\n${this.itemRows(list, lang)}`;
   }
 
-  private purchasedText(list: ListRecord): string {
+  private purchasedText(list: ListRecord, lang: Lang): string {
+    const texts = BOT_TEXT[lang];
     const rows = list.items.slice(0, 40).map((item) => {
-      if (item.skipped) return `• ${item.name} — olinmadi`;
+      if (item.skipped) return `• ${item.name} — ${texts.skipped}`;
       const unit =
         item.price && !item.quantity.isZero()
-          ? ` (1 ${UNIT_LABELS[item.unit]} — ${fmtSom(item.price.div(item.quantity))})`
+          ? ` (1 ${unitLabel(item.unit, lang)} — ${fmtSom(lang, item.price.div(item.quantity))})`
           : '';
-      return `• ${item.name} — ${fmtQuantity(item.quantity, item.unit)} = ${fmtSom(item.price)}${unit}`;
+      return `• ${item.name} — ${fmtQuantity(lang, item.quantity, item.unit)} = ${fmtSom(lang, item.price)}${unit}`;
     });
     const total = list.items.reduce(
       (sum, item) => (item.skipped || !item.price ? sum : sum.add(item.price)),
       new Prisma.Decimal(0),
     );
     return (
-      `💰 Bozorlik xarid qilindi${list.purchasedByName ? ` (${list.purchasedByName})` : ''}\n\n` +
-      `${this.listHead(list)}\n\n${rows.join('\n')}\n\nJami: ${fmtSom(total)}\n` +
-      'Tasdiqlasangiz, summa xarajatlarga yoziladi.'
+      `${texts.purchased(list.purchasedByName)}\n\n` +
+      `${this.listHead(list, lang)}\n\n${rows.join('\n')}\n\n${texts.total(fmtSom(lang, total))}\n` +
+      texts.confirmHint
     );
   }
 
-  private purchasedButtons(list: ListRecord): LinkButton[] {
+  private purchasedButtons(list: ListRecord, lang: Lang): LinkButton[] {
     return [
-      ...(list.event ? [this.link(`/events/${list.event.id}`, "To'y kartasi")] : []),
-      this.listsButton(),
+      ...(list.event ? [this.link(`/events/${list.event.id}`, BOT_TEXT[lang].eventCard)] : []),
+      this.listsButton(lang),
     ];
   }
 
@@ -905,9 +950,10 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
     return this.safely("Yangi ro'yxat xabari yuborilmadi", async () => {
       const list = await this.loadList(id);
       if (!list) return;
-      const refs = await this.toChats(await this.superAdminChats(), this.submittedText(list), [
-        this.listsButton(),
-      ]);
+      const refs = await this.toChats(await this.superAdminChats(), (lang) => ({
+        text: this.submittedText(list, lang),
+        buttons: [this.listsButton(lang)],
+      }));
       await this.saveRefs(id, { submitted: refs });
     });
   }
@@ -917,9 +963,10 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
     return this.safely('Xabar tahrirlanmadi', async () => {
       const list = await this.loadList(id);
       if (!list) return;
-      await this.edit(this.refsOf(list).submitted ?? [], this.submittedText(list), [
-        this.listsButton(),
-      ]);
+      await this.edit(this.refsOf(list).submitted ?? [], (lang) => ({
+        text: this.submittedText(list, lang),
+        buttons: [this.listsButton(lang)],
+      }));
     });
   }
 
@@ -928,14 +975,14 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
     return this.safely('Adminga xabar yuborilmadi', async () => {
       const list = await this.loadList(id);
       if (!list) return;
-      await this.edit(this.refsOf(list).submitted ?? [], this.submittedText(list), [
-        this.listsButton(),
-      ]);
-      await this.toChats(
-        await this.purchaserChats(),
-        `🛍 Yangi bozorlik — xarid qilish kerak\n\n${this.listHead(list)}\n\n${this.itemRows(list)}`,
-        [this.listsButton()],
-      );
+      await this.edit(this.refsOf(list).submitted ?? [], (lang) => ({
+        text: this.submittedText(list, lang),
+        buttons: [this.listsButton(lang)],
+      }));
+      await this.toChats(await this.purchaserChats(), (lang) => ({
+        text: `${BOT_TEXT[lang].listToBuy}\n\n${this.listHead(list, lang)}\n\n${this.itemRows(list, lang)}`,
+        buttons: [this.listsButton(lang)],
+      }));
     });
   }
 
@@ -944,11 +991,10 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
     return this.safely('Xarid hisoboti yuborilmadi', async () => {
       const list = await this.loadList(id);
       if (!list) return;
-      const refs = await this.toChats(
-        await this.superAdminChats(),
-        this.purchasedText(list),
-        this.purchasedButtons(list),
-      );
+      const refs = await this.toChats(await this.superAdminChats(), (lang) => ({
+        text: this.purchasedText(list, lang),
+        buttons: this.purchasedButtons(list, lang),
+      }));
       await this.saveRefs(id, { purchased: refs });
     });
   }
@@ -958,11 +1004,10 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
     return this.safely('Xarid hisoboti tahrirlanmadi', async () => {
       const list = await this.loadList(id);
       if (!list || list.status !== ShoppingListStatus.PURCHASED) return;
-      await this.edit(
-        this.refsOf(list).purchased ?? [],
-        this.purchasedText(list),
-        this.purchasedButtons(list),
-      );
+      await this.edit(this.refsOf(list).purchased ?? [], (lang) => ({
+        text: this.purchasedText(list, lang),
+        buttons: this.purchasedButtons(list, lang),
+      }));
     });
   }
 
@@ -988,26 +1033,32 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
         },
       });
       if (!usage) return;
-      const rows = usage.items.map(
-        (item) => `• ${item.name} — ${fmtQuantity(item.quantity, item.unit)}`,
-      );
       // Faqat super adminlarga boradi — qiymatini ko'rsatsa bo'ladi.
       const unpriced = usage.items.filter((item) => item.totalCost === null).length;
       const total = usage.items.reduce(
         (sum, item) => (item.totalCost ? sum.add(item.totalCost) : sum),
         new Prisma.Decimal(0),
       );
-      const cost =
-        unpriced === usage.items.length
-          ? 'Qiymati: omborda bu mahsulotlarga narx kiritilmagan'
-          : `Qiymati: ${fmtSom(total)}${unpriced > 0 ? ` (${unpriced} ta mahsulot narxsiz)` : ''}`;
-      const refs = await this.toChats(
-        await this.superAdminChats(),
-        `📦 Ombordan to'yga olindi\n\n` +
-          `${this.eventLabel(usage.event)} — ${this.dayLabel(usage.event.startAt)}, ${usage.event.guestCount} mehmon\n` +
-          `Oldi: ${usage.takenByName}\n\n${rows.join('\n')}\n\n${cost}`,
-        [this.link(`/events/${usage.event.id}`, "To'y kartasi"), this.link('/warehouse', 'Ombor')],
-      );
+      const refs = await this.toChats(await this.superAdminChats(), (lang) => {
+        const texts = BOT_TEXT[lang];
+        const rows = usage.items.map(
+          (item) => `• ${item.name} — ${fmtQuantity(lang, item.quantity, item.unit)}`,
+        );
+        const cost =
+          unpriced === usage.items.length
+            ? texts.stockCostNone
+            : texts.stockCost(fmtSom(lang, total), unpriced);
+        return {
+          text:
+            `${texts.stockTaken}\n\n` +
+            `${this.eventLabel(usage.event)} — ${this.dayLabel(usage.event.startAt, lang)}, ${texts.guests(usage.event.guestCount)}\n` +
+            `${texts.takenBy(usage.takenByName)}\n\n${rows.join('\n')}\n\n${cost}`,
+          buttons: [
+            this.link(`/events/${usage.event.id}`, texts.eventCard),
+            this.link('/warehouse', texts.warehouse),
+          ],
+        };
+      });
       await this.prisma.stockUsage.update({
         where: { id },
         data: { telegramMessages: refs as unknown as Prisma.InputJsonValue },
@@ -1020,10 +1071,11 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
     return this.safely('Qaytarish xabari yuborilmadi', async () => {
       const refs = (Array.isArray(stored) ? stored : []) as MessageRef[];
       for (const ref of refs) {
+        const { lang } = await this.recipient(ref.chatId);
         await this.api
           .call('sendMessage', {
             chat_id: ref.chatId,
-            text: `↩️ Bu mahsulotlar omborga qaytarildi (${byName}).`,
+            text: BOT_TEXT[lang].stockReturned(byName),
             reply_parameters: { message_id: ref.messageId, allow_sending_without_reply: true },
           })
           .catch((error: Error) => this.logger.warn(`Qaytarish xabari: ${error.message}`));

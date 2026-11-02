@@ -85,8 +85,11 @@ export function ShowcasePage() {
       </ShowcaseHeader>
 
       <main className="showcase-root relative">
-        {/* ── Kirish ─────────────────────────────────────────────────────── */}
-        <section className="flex min-h-dvh flex-col items-center justify-center px-6 pt-28 pb-10 text-center">
+        {/* ── Kirish ─────────────────────────────────────────────────────────
+            Yotiq ekranda — butun ekran. Tik ekranda (iPad, telefon) mazmun balandlikning
+            yarmicha: to'liq ekran o'rtada bo'sh joy qoldiradi, 65% da esa menyu sarlavhasi
+            pastdan ko'rinib turadi (telefonda mazmunning o'zi bundan baland). */}
+        <section className="flex min-h-dvh flex-col items-center justify-center px-6 pt-28 pb-10 text-center portrait:min-h-[65dvh]">
           <Link
             to={ROUTES.home}
             aria-label={t('nav.home')}

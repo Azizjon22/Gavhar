@@ -18,6 +18,7 @@ import { CurrentUser } from '@/common/decorators/current-user.decorator';
 import { Permissions } from '@/common/decorators/permissions.decorator';
 import { SuperAdminOnly } from '@/common/decorators/super-admin-only.decorator';
 import { AuthUser } from '@/common/types/auth-user';
+import { toLang } from '@/common/utils/lang.util';
 import { PdfService } from '@/infrastructure/pdf/pdf.service';
 import {
   FixItemPriceDto,
@@ -222,9 +223,12 @@ export class ShoppingController {
   @Permissions('shopping:read')
   @ApiProduces('application/pdf')
   @ApiOperation({ summary: 'Bozorlik ro‘yxati (PDF)' })
-  async document(@Param('id', ParseUUIDPipe) id: string): Promise<StreamableFile> {
+  async document(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('lang') lang?: string,
+  ): Promise<StreamableFile> {
     const list = await this.service.findForDocument(id);
-    return new StreamableFile(await this.pdf.render(buildShoppingList(list)), {
+    return new StreamableFile(await this.pdf.render(buildShoppingList(list, toLang(lang))), {
       type: 'application/pdf',
       disposition: `attachment; filename="bozorlik-${list.event?.number ?? 'umumiy'}.pdf"`,
     });
