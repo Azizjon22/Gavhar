@@ -21,8 +21,9 @@ const MENU_CATEGORIES: ReadonlyArray<{
 ];
 
 /**
- * Paket — belgilangan mehmonlar soni uchun qat'iy narx. "To'liq" paketga taomlardan
- * tashqari kortej, san'atkor va kamerachi kiradi; "Taomlar" — faqat to'yxona dasturxoni.
+ * Menyu paketlari — sifat darajalari (Standart / Premium / VIP). Nomда mehmonlar soni
+ * ko'rsatilmaydi: bron narxи qo'lда kiritiladi, `guestCount` esa faqat summa qo'lда
+ * kiritilmaganда proporsional hisob uchun ishlatiladi.
  */
 const MENU_PACKAGES: ReadonlyArray<{
   name: string;
@@ -33,52 +34,28 @@ const MENU_PACKAGES: ReadonlyArray<{
   description: string;
 }> = [
   {
-    name: 'To‘liq paket — 100 kishi',
-    price: 32_000_000,
+    name: 'Standart',
+    price: 16_000_000,
     guestCount: 100,
-    packageType: MenuPackageType.FULL,
+    packageType: MenuPackageType.FOOD_ONLY,
     badge: null,
-    description: 'Dasturxon, kortej, san’atkor va kamerachi — hammasi bir joyda',
+    description: 'To‘yxona dasturxoni — standart tanlov',
   },
   {
-    name: 'To‘liq paket — 150 kishi',
-    price: 38_000_000,
-    guestCount: 150,
-    packageType: MenuPackageType.FULL,
+    name: 'Premium',
+    price: 20_000_000,
+    guestCount: 100,
+    packageType: MenuPackageType.FOOD_ONLY,
     badge: null,
-    description: 'Dasturxon, kortej, san’atkor va kamerachi — hammasi bir joyda',
+    description: 'Kengaytirilgan dasturxon',
   },
   {
-    name: 'To‘liq paket — 200 kishi',
-    price: 46_000_000,
-    guestCount: 200,
-    packageType: MenuPackageType.FULL,
+    name: 'VIP',
+    price: 28_000_000,
+    guestCount: 100,
+    packageType: MenuPackageType.FOOD_ONLY,
     badge: 'VIP',
-    description: 'Eng katta va hashamatli to‘y uchun to‘liq paket',
-  },
-  {
-    name: 'Taomlar — 100 kishi',
-    price: 24_000_000,
-    guestCount: 100,
-    packageType: MenuPackageType.FOOD_ONLY,
-    badge: null,
-    description: 'Faqat to‘yxona dasturxoni',
-  },
-  {
-    name: 'Taomlar — 150 kishi',
-    price: 29_000_000,
-    guestCount: 150,
-    packageType: MenuPackageType.FOOD_ONLY,
-    badge: null,
-    description: 'Faqat to‘yxona dasturxoni',
-  },
-  {
-    name: 'Taomlar — 200 kishi',
-    price: 37_000_000,
-    guestCount: 200,
-    packageType: MenuPackageType.FOOD_ONLY,
-    badge: null,
-    description: 'Faqat to‘yxona dasturxoni',
+    description: 'Eng to‘liq va hashamatli dasturxon',
   },
 ];
 

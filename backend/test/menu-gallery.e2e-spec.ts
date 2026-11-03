@@ -87,7 +87,7 @@ describe('Menyu va galereya (e2e)', () => {
   const videos = () => t.app.get(VideoProcessingService);
 
   describe('menyu', () => {
-    it('boshlang‘ich kontent: 11 bo‘lim va 100/150/200 kishilik oltita paket', async () => {
+    it('boshlang‘ich kontent: 11 bo‘lim va uchta paket (Standart/Premium/VIP)', async () => {
       const first = await seedDemoContent(t.prisma);
       const second = await seedDemoContent(t.prisma);
       expect(first).toEqual({
@@ -114,12 +114,9 @@ describe('Menyu va galereya (e2e)', () => {
           ],
         ),
       ).toEqual([
-        ['To‘liq paket — 100 kishi', '32000000.00', 100, 'FULL'],
-        ['To‘liq paket — 150 kishi', '38000000.00', 150, 'FULL'],
-        ['To‘liq paket — 200 kishi', '46000000.00', 200, 'FULL'],
-        ['Taomlar — 100 kishi', '24000000.00', 100, 'FOOD_ONLY'],
-        ['Taomlar — 150 kishi', '29000000.00', 150, 'FOOD_ONLY'],
-        ['Taomlar — 200 kishi', '37000000.00', 200, 'FOOD_ONLY'],
+        ['Standart', '16000000.00', 100, 'FOOD_ONLY'],
+        ['Premium', '20000000.00', 100, 'FOOD_ONLY'],
+        ['VIP', '28000000.00', 100, 'FOOD_ONLY'],
       ]);
       expect(packages[2].badge).toBe('VIP');
       expect(packages[0].sections).toHaveLength(11);
