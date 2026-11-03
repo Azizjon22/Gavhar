@@ -20,6 +20,7 @@ import { SuperAdminOnly } from '@/common/decorators/super-admin-only.decorator';
 import { AuthUser } from '@/common/types/auth-user';
 import { toLang } from '@/common/utils/lang.util';
 import { PdfService } from '@/infrastructure/pdf/pdf.service';
+import { TelegramService } from '@/modules/telegram/telegram.service';
 import {
   FixItemPriceDto,
   KitchenEventsQueryDto,
@@ -36,6 +37,7 @@ export class ShoppingController {
   constructor(
     private readonly service: ShoppingService,
     private readonly pdf: PdfService,
+    private readonly telegram: TelegramService,
   ) {}
 
   @Get('events')
@@ -232,5 +234,29 @@ export class ShoppingController {
       type: 'application/pdf',
       disposition: `attachment; filename="bozorlik-${list.event?.number ?? 'umumiy'}.pdf"`,
     });
+  }
+
+  @Post('lists/:id/pdf/telegram')
+  @Permissions('shopping:read')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Bozorlik ro‘yxati PDF — Telegram chatga yuborish',
+    description:
+      'Mini App uchun: Telegram WebView faylni yuklay olmaydi, shuning uchun PDF foydalanuvchining bot chatiga jo‘natiladi. `sent:false` — Telegram ulanmagan.',
+  })
+  async sendToTelegram(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: AuthUser,
+    @Query('lang') lang?: string,
+  ): Promise<{ sent: boolean }> {
+    const list = await this.service.findForDocument(id);
+    const filename = `bozorlik-${list.event?.number ?? 'umumiy'}.pdf`;
+    const content = await this.pdf.render(buildShoppingList(list, toLang(lang)));
+    const sent = await this.telegram.sendDocumentToUser(
+      actor.id,
+      { filename, content, contentType: 'application/pdf' },
+      filename,
+    );
+    return { sent };
   }
 }

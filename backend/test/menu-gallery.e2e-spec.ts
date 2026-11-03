@@ -90,8 +90,18 @@ describe('Menyu va galereya (e2e)', () => {
     it('boshlang‘ich kontent: 11 bo‘lim va 100/150/200 kishilik oltita paket', async () => {
       const first = await seedDemoContent(t.prisma);
       const second = await seedDemoContent(t.prisma);
-      expect(first).toEqual({ menuCreated: true, albumsCreated: true, extrasAdded: 3 });
-      expect(second).toEqual({ menuCreated: false, albumsCreated: false, extrasAdded: 0 });
+      expect(first).toEqual({
+        menuCreated: true,
+        albumsCreated: true,
+        extrasAdded: 3,
+        hallCreated: true,
+      });
+      expect(second).toEqual({
+        menuCreated: false,
+        albumsCreated: false,
+        extrasAdded: 0,
+        hallCreated: false,
+      });
 
       const packages = (await get('/menu/packages').expect(200)).body.data;
       expect(

@@ -130,7 +130,7 @@ export function buildShoppingList(
   return documentBase(
     [
       documentHeader(title, text.statuses[list.status], lang),
-      documentRule,
+      documentRule(),
       {
         table: {
           widths: [110, '*'],

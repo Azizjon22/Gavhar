@@ -40,6 +40,13 @@ export class AppConfigService {
     } as const;
   }
 
+  /** Alohida xato-xabarchi bot: ikkala qiymat ham bo'lsagina yoqiladi. */
+  get errorAlert() {
+    const botToken = this.get('ERROR_ALERT_BOT_TOKEN');
+    const chatId = this.get('ERROR_ALERT_CHAT_ID');
+    return { botToken, chatId, enabled: botToken.length > 0 && chatId.length > 0 } as const;
+  }
+
   get database() {
     return { url: this.get('DATABASE_URL') } as const;
   }

@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { isMiniAppSession } from '@/features/telegram/lib/web-app';
 import { formatQuantity } from '@/features/warehouse/lib/quantity';
 import { downloadFile } from '@/lib/download';
 import { errorMessage } from '@/lib/error-message';
@@ -40,8 +41,18 @@ interface Props {
 export function ShoppingListBlock({ event, list, viewer, onAction }: Props) {
   const { t } = useTranslation();
   const pdfMutation = useMutation({
-    mutationFn: () =>
-      downloadFile(shoppingApi.pdfUrl(list.id), `bozorlik-${event?.number ?? 'umumiy'}.pdf`),
+    mutationFn: async () => {
+      // Telegram WebView faylni yuklay olmaydi — Mini App'da PDF bot chatiga yuboriladi.
+      if (isMiniAppSession()) {
+        const { sent } = await shoppingApi.sendPdfToTelegram(list.id);
+        if (sent) return 'telegram' as const;
+      }
+      await downloadFile(shoppingApi.pdfUrl(list.id), `bozorlik-${event?.number ?? 'umumiy'}.pdf`);
+      return 'download' as const;
+    },
+    onSuccess: (mode) => {
+      if (mode === 'telegram') toast.success(t('shopping.toast.pdfSentToTelegram'));
+    },
     onError: (error) => toast.error(errorMessage(error)),
   });
 

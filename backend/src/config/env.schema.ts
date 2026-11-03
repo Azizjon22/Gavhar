@@ -56,6 +56,14 @@ export const envSchema = z
         'Vaqtlar SS:DD ko‘rinishida, vergul bilan ajratilgan bo‘lsin',
       ),
 
+    /**
+     * Serverда kutilmagan (5xx) xato bo'lganда aniq tafsilotni yuboradigan
+     * ALOHIDA xato-xabarchi bot tokeni (asosiy botдан mustaqil). Bo'sh bo'lsa — o'chiq.
+     */
+    ERROR_ALERT_BOT_TOKEN: z.string().trim().default(''),
+    /** Xato xabarlari yuboriladigan chat ID (o'zingiz yoki guruh). Bo'sh bo'lsa — o'chiq. */
+    ERROR_ALERT_CHAT_ID: z.string().trim().default(''),
+
     S3_ENDPOINT: z.string().url(),
     S3_PUBLIC_ENDPOINT: z.string().url(),
     S3_REGION: z.string().min(1).default('us-east-1'),

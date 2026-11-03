@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { ApiErrorResponse } from '../dto/api-response.dto';
+import { ErrorReporterService } from '../errors/error-reporter.service';
 
 interface NormalizedError {
   status: number;
@@ -27,9 +28,11 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger(AllExceptionsFilter.name);
 
+  constructor(private readonly reporter: ErrorReporterService) {}
+
   catch(exception: unknown, host: ArgumentsHost): void {
     const http = host.switchToHttp();
-    const request = http.getRequest<Request & { id?: string | number }>();
+    const request = http.getRequest<Request & { id?: string | number; user?: { id?: string } }>();
     const response = http.getResponse<Response>();
 
     const error = this.normalize(exception);
@@ -39,6 +42,14 @@ export class AllExceptionsFilter implements ExceptionFilter {
         { err: exception, path: request.originalUrl, method: request.method },
         'Kutilmagan xato',
       );
+      // Alohida Telegram botга aniq tafsilot (o'chiq bo'lsa — no-op).
+      this.reporter.report(exception, {
+        method: request.method,
+        path: request.originalUrl,
+        requestId: request.id !== undefined ? String(request.id) : undefined,
+        status: error.status,
+        userId: request.user?.id,
+      });
     }
 
     const body: ApiErrorResponse = {

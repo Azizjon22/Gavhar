@@ -1,4 +1,4 @@
-import { MenuCourse, MenuPackageType, PrismaClient } from '@prisma/client';
+import { HallStatus, MenuCourse, MenuPackageType, PrismaClient } from '@prisma/client';
 import { DEFAULT_CATEGORIES } from '../../src/modules/finance/expense-categories';
 
 const MENU_CATEGORIES: ReadonlyArray<{
@@ -82,6 +82,11 @@ const MENU_PACKAGES: ReadonlyArray<{
   },
 ];
 
+// Bitta to'yxona: bron oynasi faol zalni avtomatik biriktiradi, shuning uchun
+// bo'sh bazada hech bo'lmasa bitta faol zal bo'lishi shart — aks holda bron
+// saqlanmaydi ("zal majburiy"). Sig'imni egasi keyin /halls'da o'zgartiradi.
+const DEFAULT_HALL = { name: 'Gavhar to‘yxonasi', capacity: 1000 } as const;
+
 const GALLERY_ALBUMS = [
   'Umumiy zal',
   'Stol bezatilishi',
@@ -94,6 +99,7 @@ export interface DemoContentResult {
   menuCreated: boolean;
   albumsCreated: boolean;
   extrasAdded: number;
+  hallCreated: boolean;
 }
 
 /**
@@ -141,7 +147,14 @@ export async function seedDemoContent(prisma: PrismaClient): Promise<DemoContent
 
   const extrasAdded = await seedExtraOptions(prisma);
 
-  return { menuCreated, albumsCreated, extrasAdded };
+  const hallCreated = (await prisma.hall.count()) === 0;
+  if (hallCreated) {
+    await prisma.hall.create({
+      data: { name: DEFAULT_HALL.name, capacity: DEFAULT_HALL.capacity, status: HallStatus.ACTIVE },
+    });
+  }
+
+  return { menuCreated, albumsCreated, extrasAdded, hallCreated };
 }
 
 /** Fotograf / Wedding Studio / Kortej — yetishmayotganlari qo'shiladi. */

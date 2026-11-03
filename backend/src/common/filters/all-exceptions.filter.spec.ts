@@ -1,4 +1,5 @@
 import { ArgumentsHost, BadRequestException, ConflictException, Logger } from '@nestjs/common';
+import { ErrorReporterService } from '../errors/error-reporter.service';
 import { AllExceptionsFilter } from './all-exceptions.filter';
 
 const createHost = () => {
@@ -14,7 +15,8 @@ const createHost = () => {
 };
 
 describe('AllExceptionsFilter', () => {
-  const filter = new AllExceptionsFilter();
+  const reporter = { report: jest.fn() } as unknown as ErrorReporterService;
+  const filter = new AllExceptionsFilter(reporter);
 
   beforeEach(() => {
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);

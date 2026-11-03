@@ -1568,7 +1568,8 @@
       "purchased": "Hammasi olindi — ro‘yxat tasdiqqa o‘tdi",
       "confirm": "Tasdiqlandi — summa xarajatlarga yozildi",
       "unconfirm": "Tasdiq bekor qilindi",
-      "delete": "Ro‘yxat o‘chirildi"
+      "delete": "Ro‘yxat o‘chirildi",
+      "pdfSentToTelegram": "PDF Telegram chatingizga yuborildi"
     },
     "confirmDialog": {
       "confirm": {

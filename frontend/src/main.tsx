@@ -5,18 +5,25 @@ import '@/i18n';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from '@/app/App';
+import { ErrorBoundary } from '@/app/ErrorBoundary';
 import { bootstrapSession } from '@/lib/auth-session';
+import { installGlobalErrorReporting } from '@/lib/report-error';
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
   throw new Error('#root elementi topilmadi');
 }
 
+// Brauzerdagi kutilmagan xatolar xato-xabarchi botга yuborilsin.
+installGlobalErrorReporting();
+
 // Render bilan parallel: cookie'dagi refresh token orqali sessiyani tiklaydi.
 void bootstrapSession();
 
 createRoot(rootElement).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </StrictMode>,
 );

@@ -56,6 +56,11 @@ async function main(): Promise<void> {
         ? `Qo‘shimcha opsiyalar: ${demo.extrasAdded} ta qo‘shildi`
         : 'Qo‘shimcha opsiyalar allaqachon mavjud — o‘zgartirilmadi',
     );
+    write(
+      demo.hallCreated
+        ? 'Zal: bitta faol zal yaratildi (bron shu zalga biriktiriladi)'
+        : 'Zal allaqachon mavjud — o‘zgartirilmadi',
+    );
     const addedCategories = await seedExpenseCategories(prisma);
     write(
       addedCategories > 0

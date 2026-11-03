@@ -4,6 +4,7 @@ import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
 import { CryptoModule } from '@/common/crypto/crypto.module';
+import { ReportingModule } from '@/common/errors/reporting.module';
 import { AllExceptionsFilter } from '@/common/filters/all-exceptions.filter';
 import { ResponseTransformInterceptor } from '@/common/interceptors/response-transform.interceptor';
 import { RequestContextMiddleware } from '@/common/middleware/request-context.middleware';
@@ -15,6 +16,7 @@ import { RedisModule } from '@/infrastructure/redis/redis.module';
 import { StorageModule } from '@/infrastructure/storage/storage.module';
 import { AuditModule } from '@/modules/audit/audit.module';
 import { AuthModule } from '@/modules/auth/auth.module';
+import { ClientErrorsModule } from '@/modules/client-errors/client-errors.module';
 import { ClientsModule } from '@/modules/clients/clients.module';
 import { DashboardModule } from '@/modules/dashboard/dashboard.module';
 import { EventsModule } from '@/modules/events/events.module';
@@ -71,12 +73,14 @@ const REQUEST_ID_PATTERN = /^[a-zA-Z0-9-]{8,64}$/;
         },
       }),
     }),
+    ReportingModule,
     PrismaModule,
     RedisModule,
     StorageModule,
     PdfModule,
     CryptoModule,
     AuditModule,
+    ClientErrorsModule,
     AuthModule,
     HealthModule,
     UsersModule,

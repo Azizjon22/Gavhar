@@ -298,6 +298,30 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
     return user;
   }
 
+  /**
+   * Foydalanuvchining bot chatiga fayl (PDF) yuboradi. Bot o'chiq yoki Telegram
+   * ulanmagan bo'lsa — `false` qaytaradi (chaqiruvchi brauzer yuklashiga qaytadi).
+   */
+  async sendDocumentToUser(
+    userId: string,
+    file: { filename: string; content: Buffer; contentType?: string },
+    caption?: string,
+  ): Promise<boolean> {
+    if (!this.enabled) return false;
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { telegramChatId: true },
+    });
+    if (!user?.telegramChatId) return false;
+    try {
+      await this.api.sendDocument(user.telegramChatId, file, caption);
+      return true;
+    } catch (error) {
+      this.logger.warn(`Fayl yuborilmadi (${user.telegramChatId}): ${(error as Error).message}`);
+      return false;
+    }
+  }
+
   // ── Bot API ─────────────────────────────────────────────────────────────
 
   /**

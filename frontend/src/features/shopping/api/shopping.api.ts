@@ -42,6 +42,11 @@ export const shoppingApi = {
   unconfirm: (id: string) => http.post<ShoppingList>(`/shopping/lists/${id}/unconfirm`),
   remove: (id: string) => http.delete(`/shopping/lists/${id}`),
   pdfUrl: (id: string) => `/shopping/lists/${id}/pdf?lang=${useLocaleStore.getState().language}`,
+  /** Mini App: PDF'ni foydalanuvchining Telegram chatiga yuboradi. */
+  sendPdfToTelegram: (id: string) =>
+    http.post<{ sent: boolean }>(
+      `/shopping/lists/${id}/pdf/telegram?lang=${useLocaleStore.getState().language}`,
+    ),
 };
 
 export const shoppingKeys = {

@@ -172,10 +172,14 @@ const header = (title: string, subtitle: string, lang: Lang = 'uz'): Content => 
   margin: [0, 0, 0, 14],
 });
 
-const rule: Content = {
+// Har chaqiruvda YANGI obyekt qaytaradi. pdfmake render paytida content-node'larga
+// `_minHeight` kabi maydonlarni yozadi — bitta obyektni renderlar orasida ulashsa, bu
+// qiymat to'planib, canvas balandligi sahifadan oshib ketadi va ~9-renderdan keyin
+// butun PDF chiqishi «otherArray.forEach is not a function» bilan buziladi.
+const rule = (): Content => ({
   canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 1, lineColor: GOLD }],
   margin: [0, 0, 0, 14],
-};
+});
 
 const row = (label: string, value: string): TableCell[] => [
   { text: label, color: MUTED },
@@ -253,7 +257,7 @@ export function buildContract(event: EventDetail, lang: Lang = 'uz'): TDocumentD
 
   const content: Content[] = [
     header(title, `${formatDate(event.createdAt)} · ${text.tashkentTime}`, lang),
-    rule,
+    rule(),
     {
       text: [
         { text: `${text.venue} `, bold: true },
@@ -337,7 +341,7 @@ export function buildReceipt(
   return base(
     [
       header(text.receiptTitle, formatDateTime(payment.paidAt), lang),
-      rule,
+      rule(),
       {
         table: {
           widths: [140, '*'],
