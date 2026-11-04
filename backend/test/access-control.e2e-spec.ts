@@ -270,7 +270,33 @@ describe('Foydalanuvchilar, rollar va audit (e2e)', () => {
 
     it('brend: nom va logotipni faqat SUPER_ADMIN o‘zgartiradi; kirish sahifasi uchun ochiq o‘qiladi', async () => {
       const anonymous = await t.http().get('/api/v1/settings/brand').expect(200);
-      expect(anonymous.body.data).toEqual({ name: 'Gavhar', logo: null });
+      expect(anonymous.body.data).toEqual({
+        name: 'Gavhar',
+        phones: ['+998954111001'],
+        logo: null,
+      });
+
+      // Aloqa raqamlari: yozuv ko'rinishi normallashadi, takror olib tashlanadi.
+      const phones = await t
+        .http()
+        .put('/api/v1/settings/brand/phones')
+        .set(admin.auth)
+        .send({ phones: ['+998 (95) 411-10-01', '+998901234567', '+998954111001'] })
+        .expect(200);
+      expect(phones.body.data.phones).toEqual(['+998954111001', '+998901234567']);
+      await t
+        .http()
+        .put('/api/v1/settings/brand/phones')
+        .set(admin.auth)
+        .send({ phones: ['90 123'] })
+        .expect(400);
+      const cleared = await t
+        .http()
+        .put('/api/v1/settings/brand/phones')
+        .set(admin.auth)
+        .send({ phones: [] })
+        .expect(200);
+      expect(cleared.body.data.phones).toEqual([]);
 
       const renamed = await t
         .http()
@@ -313,14 +339,19 @@ describe('Foydalanuvchilar, rollar va audit (e2e)', () => {
         .set(user.auth)
         .send({ name: 'Boshqa' })
         .expect(403);
+      await user.agent
+        .put('/api/v1/settings/brand/phones')
+        .set(user.auth)
+        .send({ phones: ['+998901112233'] })
+        .expect(403);
       await user.agent.delete('/api/v1/settings/brand/logo').set(user.auth).expect(403);
 
-      const cleared = await t
+      const noLogo = await t
         .http()
         .delete('/api/v1/settings/brand/logo')
         .set(admin.auth)
         .expect(200);
-      expect(cleared.body.data.logo).toBeNull();
+      expect(noLogo.body.data.logo).toBeNull();
       await t.http().delete('/api/v1/settings/brand/logo').set(admin.auth).expect(404);
     });
 

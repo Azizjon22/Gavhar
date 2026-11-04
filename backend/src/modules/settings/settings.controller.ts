@@ -14,7 +14,7 @@ import { Permissions } from '@/common/decorators/permissions.decorator';
 import { Public } from '@/common/decorators/public.decorator';
 import { SuperAdminOnly } from '@/common/decorators/super-admin-only.decorator';
 import { MAX_IMAGE_BYTES } from '@/infrastructure/storage/image-processor';
-import { BrandNameDto } from './dto/brand.dto';
+import { BrandNameDto, BrandPhonesDto } from './dto/brand.dto';
 import { SettingsService } from './settings.service';
 
 @ApiTags('Sozlamalar')
@@ -25,7 +25,7 @@ export class SettingsController {
 
   @Get('brand')
   @Public()
-  @ApiOperation({ summary: 'Brend: nom va logotip (kirish sahifasi uchun ochiq)' })
+  @ApiOperation({ summary: 'Brend: nom, aloqa raqamlari va logotip (kirish sahifasi uchun ochiq)' })
   getBrand() {
     return this.settingsService.getBrand();
   }
@@ -35,6 +35,13 @@ export class SettingsController {
   @ApiOperation({ summary: 'Brend nomini o‘zgartirish (SUPER_ADMIN)' })
   updateBrand(@Body() dto: BrandNameDto) {
     return this.settingsService.updateBrandName(dto.name);
+  }
+
+  @Put('brand/phones')
+  @SuperAdminOnly()
+  @ApiOperation({ summary: 'Aloqa raqamlarini o‘zgartirish (SUPER_ADMIN, 5 tagacha)' })
+  updateBrandPhones(@Body() dto: BrandPhonesDto) {
+    return this.settingsService.updateBrandPhones(dto.phones);
   }
 
   @Post('brand/logo')

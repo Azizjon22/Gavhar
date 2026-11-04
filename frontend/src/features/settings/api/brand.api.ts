@@ -3,16 +3,19 @@ import { http } from '@/lib/api-client';
 
 export interface Brand {
   name: string;
+  /** Aloqa raqamlari ("+998XXXXXXXXX"), taqdimotda ko'rinadi. */
+  phones: string[];
   /** Muddatli imzolangan havolalar. */
   logo: { url: string; thumbUrl: string } | null;
 }
 
-/** Brend hali yuklanmagan yoki server javob bermagan paytda ko'rsatiladigan nom. */
-export const DEFAULT_BRAND: Brand = { name: 'Gavhar', logo: null };
+/** Brend hali yuklanmagan yoki server javob bermagan paytda ko'rsatiladigan qiymatlar. */
+export const DEFAULT_BRAND: Brand = { name: 'Gavhar', phones: ['+998954111001'], logo: null };
 
 export const brandApi = {
   get: () => http.get<Brand>('/settings/brand'),
   rename: (name: string) => http.put<Brand>('/settings/brand', { name }),
+  setPhones: (phones: string[]) => http.put<Brand>('/settings/brand/phones', { phones }),
   uploadLogo: (file: File) => {
     const form = new FormData();
     form.append('file', file);

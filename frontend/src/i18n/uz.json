@@ -1743,7 +1743,7 @@
   },
   "brand": {
     "title": "Brend",
-    "description": "To‘yxona nomi va logotipi: kirish sahifasi, yon menyu va mijozga taqdimotda ko‘rinadi.",
+    "description": "To‘yxona nomi, telefon raqamlari va logotipi: kirish sahifasi, yon menyu va mijozga taqdimotda ko‘rinadi.",
     "name": "To‘yxona nomi",
     "logo": "Logotip",
     "uploadLogo": "Logotip yuklash",
@@ -1752,8 +1752,15 @@
     "logoHint": "PNG yoki WebP, shaffof fonli kvadrat rasm eng yaxshi ko‘rinadi. Logotip bo‘lmasa, aylanayotgan gavhar turadi.",
     "toast": {
       "saved": "Nom saqlandi",
-      "logoSaved": "Logotip yangilandi"
-    }
+      "logoSaved": "Logotip yangilandi",
+      "phonesSaved": "Telefon raqamlar saqlandi"
+    },
+    "phones": "Telefon raqamlar",
+    "phoneLabel": "{{number}}-raqam",
+    "addPhone": "Raqam qo‘shish",
+    "removePhone": "Raqamni olib tashlash",
+    "noPhones": "Raqam yo‘q — taqdimotda telefon ko‘rsatilmaydi.",
+    "phonesHint": "Mijozga taqdimot pastida ko‘rinadi, bosilsa qo‘ng‘iroq qilinadi. 5 tagacha raqam."
   },
   "devLogin": {
     "title": "Tezkor kirish",

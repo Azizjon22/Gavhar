@@ -1,25 +1,33 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ImageOff, Upload } from 'lucide-react';
+import { ImageOff, Plus, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
+import { PhoneInput } from '@/components/shared/PhoneInput';
 import { SpinningGem } from '@/components/shared/SpinningGem';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { errorMessage } from '@/lib/error-message';
+import { UZ_PHONE } from '@/lib/phone';
 import { type Brand, brandApi, brandKeys, useBrand } from '../api/brand.api';
 
-/** Brend sozlamalari: to'yxona nomi va logotipi. Faqat SUPER_ADMIN o'zgartiradi. */
+/** Backend bilan bir xil chegara. */
+const MAX_PHONES = 5;
+
+/** Brend sozlamalari: to'yxona nomi, aloqa raqamlari va logotipi. Faqat SUPER_ADMIN o'zgartiradi. */
 export function BrandCard() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const brand = useBrand();
   const fileInput = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(brand.name);
+  const savedPhones = brand.phones.join(',');
+  const [phones, setPhones] = useState<string[]>(brand.phones);
 
   useEffect(() => setName(brand.name), [brand.name]);
+  useEffect(() => setPhones(savedPhones ? savedPhones.split(',') : []), [savedPhones]);
 
   const options = (message: string) => ({
     onSuccess: (saved: Brand) => {
@@ -36,9 +44,17 @@ export function BrandCard() {
     mutationFn: (file: File | null) => (file ? brandApi.uploadLogo(file) : brandApi.removeLogo()),
     ...options(t('brand.toast.logoSaved')),
   });
+  const phonesMutation = useMutation({
+    mutationFn: () => brandApi.setPhones(phones),
+    ...options(t('brand.toast.phonesSaved')),
+  });
 
   const trimmed = name.trim();
   const canSave = trimmed.length >= 2 && trimmed !== brand.name;
+  const phonesValid = phones.every((phone) => UZ_PHONE.test(phone));
+  const canSavePhones = phonesValid && phones.join(',') !== savedPhones;
+  const updatePhone = (index: number, value: string) =>
+    setPhones((list) => list.map((phone, i) => (i === index ? value : phone)));
 
   return (
     <Card className="max-w-2xl">
@@ -66,6 +82,57 @@ export function BrandCard() {
               {t('common.save')}
             </Button>
           </div>
+        </form>
+
+        <form
+          className="grid gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (canSavePhones) phonesMutation.mutate();
+          }}
+        >
+          <p className="text-sm font-medium">{t('brand.phones')}</p>
+          {phones.length === 0 && (
+            <p className="text-sm text-muted-foreground">{t('brand.noPhones')}</p>
+          )}
+          {phones.map((phone, index) => (
+            // Qatorlar faqat tartib bo'yicha farqlanadi; PhoneInput o'z holatini saqlamaydi.
+            <div key={index} className="flex gap-2">
+              <div className="flex-1">
+                <PhoneInput
+                  value={phone}
+                  onChange={(value) => updatePhone(index, value)}
+                  aria-label={t('brand.phoneLabel', { number: index + 1 })}
+                  aria-invalid={phone !== '' && !UZ_PHONE.test(phone)}
+                />
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={t('brand.removePhone')}
+                onClick={() => setPhones((list) => list.filter((_, i) => i !== index))}
+              >
+                <X />
+              </Button>
+            </div>
+          ))}
+          <div className="flex flex-wrap gap-2">
+            {phones.length < MAX_PHONES && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setPhones((list) => [...list, ''])}
+              >
+                <Plus />
+                {t('brand.addPhone')}
+              </Button>
+            )}
+            <Button type="submit" loading={phonesMutation.isPending} disabled={!canSavePhones}>
+              {t('common.save')}
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">{t('brand.phonesHint')}</p>
         </form>
 
         <div className="grid gap-2">

@@ -7,9 +7,13 @@ import { AuditService } from '@/modules/audit/audit.service';
 
 const BRAND_KEY = 'brand';
 export const DEFAULT_BRAND_NAME = 'Gavhar';
+/** Hali sozlanmagan bo'lsa — taqdimotdagi asl raqam (Wedding Studio Gavhar). */
+export const DEFAULT_BRAND_PHONES: readonly string[] = ['+998954111001'];
 
 interface StoredBrand {
   name: string;
+  /** To'yxona aloqa raqamlari ("+998XXXXXXXXX"); taqdimotda ko'rsatiladi. */
+  phones: string[];
   logoKey: string | null;
   logoThumbKey: string | null;
 }
@@ -26,6 +30,7 @@ export class SettingsService {
     const brand = await this.storedBrand();
     return {
       name: brand.name,
+      phones: brand.phones,
       logo: await this.photos.urls(brand.logoKey, brand.logoThumbKey),
     };
   }
@@ -33,6 +38,18 @@ export class SettingsService {
   async updateBrandName(name: string) {
     const before = await this.storedBrand();
     await this.saveBrand({ ...before, name }, { name: before.name }, { name });
+    return this.getBrand();
+  }
+
+  /** Aloqa raqamlari: tartib saqlanadi, takrorlar olib tashlanadi. Bo'sh ro'yxat — raqam yo'q. */
+  async updateBrandPhones(phones: string[]) {
+    const before = await this.storedBrand();
+    const unique = [...new Set(phones)];
+    await this.saveBrand(
+      { ...before, phones: unique },
+      { phones: before.phones },
+      { phones: unique },
+    );
     return this.getBrand();
   }
 
@@ -65,6 +82,10 @@ export class SettingsService {
     const value = (row?.value ?? {}) as Partial<StoredBrand>;
     return {
       name: typeof value.name === 'string' && value.name.trim() ? value.name : DEFAULT_BRAND_NAME,
+      // Hech qachon saqlanmagan bo'lsa — standart raqam; ataylab tozalangan ([]) bo'lsa — bo'sh.
+      phones: Array.isArray(value.phones)
+        ? value.phones.filter((phone): phone is string => typeof phone === 'string')
+        : [...DEFAULT_BRAND_PHONES],
       logoKey: typeof value.logoKey === 'string' ? value.logoKey : null,
       logoThumbKey: typeof value.logoThumbKey === 'string' ? value.logoThumbKey : null,
     };
