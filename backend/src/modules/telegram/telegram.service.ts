@@ -10,10 +10,17 @@ import { addDays, localDate, startOfLocalDay } from '@/common/utils/app-date.uti
 import { Lang, toLang } from '@/common/utils/lang.util';
 import { unitLabel } from '@/common/utils/quantity.util';
 import { AppConfigService } from '@/config/app-config.service';
+import { PdfService } from '@/infrastructure/pdf/pdf.service';
 import { PrismaService } from '@/infrastructure/prisma/prisma.service';
 import { REDIS_CLIENT } from '@/infrastructure/redis/redis.constants';
 import { AuditService } from '@/modules/audit/audit.service';
+import {
+  type EventAccounting,
+  completedEventsLedger,
+  eventAccounting,
+} from '@/modules/dashboard/event-accounting';
 import { monthlyFinancials } from '@/modules/dashboard/monthly-financials';
+import { buildEventArchive } from '@/modules/events/pdf/event-archive.pdf';
 import { TelegramApi } from './telegram.api';
 import { BOT_TEXT, dayText, fmtQuantity, fmtSom, monthTitle } from './telegram.i18n';
 
@@ -112,6 +119,7 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
     private readonly config: AppConfigService,
     private readonly audit: AuditService,
     private readonly api: TelegramApi,
+    private readonly pdf: PdfService,
     @Inject(REDIS_CLIENT) private readonly redis: Redis,
   ) {}
 
@@ -144,6 +152,8 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
     void this.poll();
     this.timer = setInterval(() => void this.tick(), 30_000);
     void this.syncMenuButtons();
+    // Hali yozilmagan yakunlangan to'ylar yakuniy hisobi avtomatik botga yoziladi.
+    void this.backfillArchive();
   }
 
   /**
@@ -479,6 +489,10 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
         if (this.allowed(linked, 'hisobot')) await this.send(chatId, await this.monthlyText(lang));
         else await this.send(chatId, texts.deniedFinance);
         return;
+      case '/arxiv':
+        if (this.allowed(linked, 'hisobot')) await this.sendArchive(chatId, lang);
+        else await this.send(chatId, texts.deniedFinance);
+        return;
       case '/tekshir':
         await this.check(chatId, linked);
         return;
@@ -521,6 +535,8 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
     });
     const linked = await this.linkedAccount(chatId);
     if (linked) await this.greet(chatId, linked, BOT_TEXT[linked.lang].linkedNow(linked.fullName));
+    // Super admin endigina ulandi — hali yozilmagan to'ylar arxivi avtomatik yoziladi.
+    if (linked?.isSuperAdmin) void this.backfillArchive();
   }
 
   private async syncChatMenu(chatId: number, linked: LinkedAccount): Promise<void> {
@@ -577,7 +593,10 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
       { command: 'tekshir', description: commands.tekshir },
       ...(this.allowed(linked, 'ombor') ? [{ command: 'ombor', description: commands.ombor }] : []),
       ...(this.allowed(linked, 'hisobot')
-        ? [{ command: 'hisobot', description: commands.hisobot }]
+        ? [
+            { command: 'hisobot', description: commands.hisobot },
+            { command: 'arxiv', description: commands.arxiv },
+          ]
         : []),
       { command: 'chiqish', description: commands.chiqish },
     ];
@@ -864,6 +883,138 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
       `${report.expenses}: ${fmtSom(lang, Number(summary.totalExpenses))}\n` +
       `${report.profit}: ${fmtSom(lang, Number(summary.netProfit))}`
     );
+  }
+
+  // ── To'ylar arxivi (yakuniy hisob-kitob) ─────────────────────────────────
+
+  private shortDate(instant: Date): string {
+    const [year = '', month = '1', day = '1'] = localDate(instant, this.timeZone).split('-');
+    return `${day}.${month}.${year}`;
+  }
+
+  /** Bitta yakunlangan to'yning yakuniy hisobi — super adminlar uchun matn. */
+  private completedText(acc: EventAccounting, lang: Lang): string {
+    const texts = BOT_TEXT[lang];
+    const { report } = texts;
+    const lines = [
+      `${texts.archiveCompletedTitle} — № ${acc.number} ${acc.name}`,
+      `📅 ${this.shortDate(acc.startAt)} · ${texts.guests(acc.guestCount)}`,
+      '———',
+      `${texts.archiveAgreed}: ${fmtSom(lang, acc.agreed)}`,
+      `${report.collected}: ${fmtSom(lang, acc.collected)}`,
+    ];
+    if (acc.debt.gt(0)) lines.push(`${report.outstanding}: ${fmtSom(lang, acc.debt)}`);
+    lines.push(`${report.expenses}: ${fmtSom(lang, acc.expenses)}`);
+    lines.push(`${texts.archiveProfit}: ${fmtSom(lang, acc.profit)}`);
+    return lines.join('\n');
+  }
+
+  /**
+   * To'y yakunlanganda (COMPLETED) super adminlarga yakuniy hisobni yuboradi — bir marta.
+   * Xabar Telegram tarixida qoladi: server o'chsa ham hisob-kitob yo'qolmaydi.
+   * Hech qachon so'rovni buzmaydi; bir marta yuborilgani Redis'da belgilanadi.
+   */
+  async reportEventCompleted(eventId: string): Promise<boolean> {
+    if (!this.enabled || this.config.app.isTest) return false;
+    try {
+      // Faqat yakunlangan va hali yozilmagan to'y. Belgi bazada — server/Redis
+      // o'chsa ham dublikat bo'lmaydi; reopen qilingan to'y ham qayta yozilmaydi.
+      const pending = await this.prisma.event.findFirst({
+        where: {
+          id: eventId,
+          deletedAt: null,
+          status: EventStatus.COMPLETED,
+          archivedNotifiedAt: null,
+        },
+        select: { id: true },
+      });
+      if (!pending) return false;
+      const acc = await eventAccounting(this.prisma, eventId);
+      if (!acc) return false;
+      const chats = await this.superAdminChats();
+      if (chats.length === 0) return false; // hech kim ulanmagan — keyinroq yoziladi
+      const refs = await this.toChats(chats, (lang) => ({ text: this.completedText(acc, lang) }));
+      if (refs.length === 0) return false;
+      await this.prisma.event.update({
+        where: { id: eventId },
+        data: { archivedNotifiedAt: new Date() },
+      });
+      return true;
+    } catch (error) {
+      this.logger.warn(`Yakuniy hisob yuborilmadi (${eventId}): ${(error as Error).message}`);
+      return false;
+    }
+  }
+
+  /** /arxiv — barcha yakunlangan to'ylar: qisqa ro'yxat + to'liq PDF jadval. */
+  private async sendArchive(chatId: number, lang: Lang): Promise<void> {
+    const { rows, totals } = await completedEventsLedger(this.prisma);
+    const texts = BOT_TEXT[lang];
+    if (rows.length === 0) {
+      await this.send(chatId, texts.archiveEmpty);
+      return;
+    }
+    const recent = rows.slice(0, 12);
+    const list = recent.map(
+      (row) =>
+        `• ${this.shortDate(row.startAt)} №${row.number} ${row.name} — ${fmtSom(lang, row.profit)}`,
+    );
+    const more = rows.length - recent.length;
+    const text = [
+      `🗂 ${texts.archiveTitle} · ${texts.archiveCount(totals.count)}`,
+      '',
+      ...list,
+      ...(more > 0 ? [texts.andMore(more)] : []),
+      '',
+      `${texts.report.collected}: ${fmtSom(lang, totals.collected)}`,
+      `${texts.report.expenses}: ${fmtSom(lang, totals.expenses)}`,
+      `${texts.archiveProfit}: ${fmtSom(lang, totals.profit)}`,
+    ].join('\n');
+    await this.send(chatId, text);
+
+    const generatedAt = `${this.shortDate(new Date())} ${this.clock()}`;
+    const content = await this.pdf.render(buildEventArchive({ rows, totals, generatedAt }, lang));
+    const filename = `toylar-arxivi-${localDate(new Date(), this.timeZone)}.pdf`;
+    try {
+      await this.api.sendDocument(
+        chatId,
+        { filename, content, contentType: 'application/pdf' },
+        texts.archiveTitle,
+      );
+    } catch (error) {
+      this.logger.warn(`Arxiv PDF yuborilmadi (${chatId}): ${(error as Error).message}`);
+    }
+  }
+
+  /**
+   * Hali botga yozilmagan barcha yakunlangan to'ylarni avtomatik yozadi — hech kim
+   * buyruq bermaydi. Bot ishga tushganda va super admin botga ulanganda chaqiriladi;
+   * belgi bazada bo'lgani uchun har safar faqat yangi (yozilmagan)larini yozadi.
+   */
+  private async backfillArchive(): Promise<void> {
+    if (!this.enabled || this.config.app.isTest) return;
+    try {
+      const events = await this.prisma.event.findMany({
+        where: { deletedAt: null, status: EventStatus.COMPLETED, archivedNotifiedAt: null },
+        select: { id: true },
+        orderBy: { startAt: 'asc' },
+      });
+      if (events.length === 0) return;
+      let posted = 0;
+      for (const { id } of events) {
+        if (await this.reportEventCompleted(id)) {
+          posted += 1;
+          await this.pause(1200); // Telegram tezlik chegarasiga urilmaslik uchun
+        }
+      }
+      if (posted > 0) this.logger.log(`Arxivga ${posted} ta yakunlangan to'y avto-yozildi.`);
+    } catch (error) {
+      this.logger.warn(`Arxivni avto-yozishda xato: ${(error as Error).message}`);
+    }
+  }
+
+  private pause(ms: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
   // ── Bozorlik e'lonlari ──────────────────────────────────────────────────

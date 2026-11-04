@@ -8,6 +8,7 @@ import { Money, ZERO, money, moneyString } from '@/common/utils/money.util';
 import { AppConfigService } from '@/config/app-config.service';
 import { PrismaService } from '@/infrastructure/prisma/prisma.service';
 import { AuditService } from '@/modules/audit/audit.service';
+import { TelegramService } from '@/modules/telegram/telegram.service';
 import {
   CalendarQueryDto,
   CreateEventDto,
@@ -117,6 +118,7 @@ export class EventsService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly config: AppConfigService,
+    private readonly telegram: TelegramService,
   ) {}
 
   // ── O'qish ───────────────────────────────────────────────────────────────
@@ -431,8 +433,8 @@ export class EventsService {
    * Yakunlangan — to'y kuni kelgan. Oldindan yakunlab bo'lmaydi. Qarz qolishi mumkin:
    * u qarzdor to'ylar ro'yxatida turadi va to'lovlar qabul qilinaveradi.
    */
-  complete(id: string) {
-    return this.transition(
+  async complete(id: string) {
+    const result = await this.transition(
       id,
       'event.complete',
       [EventStatus.REQUEST, EventStatus.CONFIRMED],
@@ -446,6 +448,9 @@ export class EventsService {
         }
       },
     );
+    // To'y yopildi — yakuniy hisob super adminlarga yoziladi (fon, so'rovni kutmaydi).
+    void this.telegram.reportEventCompleted(id);
+    return result;
   }
 
   cancel(id: string, reason: string) {

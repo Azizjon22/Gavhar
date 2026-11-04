@@ -302,6 +302,9 @@ model Event {
   cancelReason    String?     @map("cancel_reason")
   /// Bekor qilingan vaqt — qaytarilmagan zaklad shu kunning tushumi hisoblanadi.
   cancelledAt     DateTime?   @map("cancelled_at") @db.Timestamptz(3)
+  /// To'y yakunlanganda yakuniy hisob Telegram botga yozilgan vaqt. Bo'sh — hali
+  /// yozilmagan (startup va ulanishda avtomatik yoziladi), to'lgan — qayta yozilmaydi.
+  archivedNotifiedAt DateTime? @map("archived_notified_at") @db.Timestamptz(3)
   createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt       DateTime?   @map("deleted_at") @db.Timestamptz(3)
