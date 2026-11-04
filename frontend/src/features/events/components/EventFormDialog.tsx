@@ -476,7 +476,7 @@ export function EventFormDialog({ open, onOpenChange, event, defaultDate, onSave
                   )}
                 </div>
 
-                <div className="grid gap-5 sm:grid-cols-[minmax(0,1.3fr)_1fr_1fr]">
+                <div className="grid gap-5 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)]">
                   <FormField
                     control={form.control}
                     name="date"

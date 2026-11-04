@@ -11,7 +11,8 @@ export function TabsList({
   return (
     <TabsPrimitive.List
       className={cn(
-        'inline-flex h-11 max-w-full items-center gap-1 overflow-x-auto rounded-xl bg-muted p-1 text-muted-foreground',
+        // Tor ekranda (telefon, iPad tik) tablar yashirin scroll o'rniga keyingi qatorga o'tadi.
+        'inline-flex min-h-11 max-w-full flex-wrap items-center gap-1 rounded-xl bg-muted p-1 text-muted-foreground',
         className,
       )}
       {...props}

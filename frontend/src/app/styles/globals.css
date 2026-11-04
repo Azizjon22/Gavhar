@@ -186,6 +186,25 @@
     min-width: 0;
   }
 
+  /*
+   * iOS/iPadOS Safari sana va vaqt maydonlarini matni ("5 нояб. 2026 г.") kengligidan
+   * torayishga qo'ymaydi — width: 100% e'tiborsiz qoladi va maydon qo'shni ustunga
+   * (masalan, bron oynasidagi "Hisob-kitob" paneliga) chiqib ketadi. Faqat iOS'da
+   * (-webkit-touch-callout) mahalliy ko'rinish olib tashlanadi; tanlagich ishlayveradi.
+   */
+  @supports (-webkit-touch-callout: none) {
+    input:is([type='date'], [type='time'], [type='datetime-local'], [type='month']) {
+      -webkit-appearance: none;
+      appearance: none;
+      min-width: 0;
+      max-width: 100%;
+    }
+    input::-webkit-date-and-time-value {
+      text-align: left;
+      margin: 0;
+    }
+  }
+
   html {
     /* Katta monitorda (2K/4K) butun interfeys mutanosib kattalashadi — hammasi rem'da. */
     @media (min-width: 2200px) {
