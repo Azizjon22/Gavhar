@@ -7,6 +7,7 @@ import {
   IsDateString,
   IsEmail,
   IsEnum,
+  IsNumber,
   IsIn,
   IsInt,
   IsOptional,
@@ -109,12 +110,20 @@ class SectionsDto {
 /** Faqat https havola yoki bo'sh satr (sayt ichida <a href> bo'lib chiqadi). */
 const HTTPS_OR_EMPTY = /^(|https:\/\/[^\s<>"']{3,500})$/;
 
+class GeoPointDto {
+  @IsNumber({ allowNaN: false, allowInfinity: false }) @Min(-90) @Max(90) lat: number;
+  @IsNumber({ allowNaN: false, allowInfinity: false }) @Min(-180) @Max(180) lng: number;
+}
+
 class ContactDto {
   @ValidateNested() @Type(() => Medium) address: Text;
 
   @Transform(trim)
   @Matches(HTTPS_OR_EMPTY, { message: 'Xarita havolasi https:// bilan boshlanishi kerak' })
   mapUrl: string;
+
+  /** null — nuqta qo'yilmagan. */
+  @IsOptional() @ValidateNested() @Type(() => GeoPointDto) location: GeoPointDto | null;
 
   @ValidateNested() @Type(() => Short) workingHours: Text;
 

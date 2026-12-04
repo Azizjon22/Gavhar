@@ -66,10 +66,17 @@ export interface WebsiteSections {
   faq: boolean;
 }
 
+export interface GeoPoint {
+  lat: number;
+  lng: number;
+}
+
 export interface WebsiteContact {
   address: Localized;
   /** Google Maps havolasi (ixtiyoriy) — "Yo'nalish" tugmasi shu yerga olib boradi. */
   mapUrl: string;
+  /** Xaritadagi aniq nuqta — admin xaritaga bosib qo'yadi. Saytda shu yerga pin tushadi. */
+  location: GeoPoint | null;
   workingHours: Localized;
   instagram: string;
   telegram: string;
@@ -222,6 +229,7 @@ export const DEFAULT_WEBSITE_CONTENT: WebsiteContent = {
   contact: {
     address: l('', ''),
     mapUrl: '',
+    location: null,
     workingHours: l('Har kuni 09:00 — 23:00', 'Ежедневно 09:00 — 23:00'),
     instagram: '',
     telegram: '',
@@ -242,6 +250,16 @@ const str = (value: unknown, fallback: string): string =>
 const loc = (value: unknown, fallback: Localized): Localized => {
   const source = (value ?? {}) as Partial<Localized>;
   return { uz: str(source.uz, fallback.uz), ru: str(source.ru, fallback.ru) };
+};
+
+const point = (value: unknown): GeoPoint | null => {
+  const source = (value ?? {}) as Partial<GeoPoint>;
+  const { lat, lng } = source;
+  if (typeof lat !== 'number' || typeof lng !== 'number') return null;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  // ~1 m aniqlik yetarli — bazada keraksiz uzun sonlar saqlanmasin.
+  return { lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6 };
 };
 
 const bool = (value: unknown, fallback: boolean): boolean =>
@@ -324,6 +342,7 @@ export function normalizeContent(raw: unknown): WebsiteContent {
     contact: {
       address: loc(contact.address, d.contact.address),
       mapUrl: str(contact.mapUrl, d.contact.mapUrl),
+      location: point(contact.location),
       workingHours: loc(contact.workingHours, d.contact.workingHours),
       instagram: str(contact.instagram, d.contact.instagram),
       telegram: str(contact.telegram, d.contact.telegram),

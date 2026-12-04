@@ -22,6 +22,11 @@ export const SERVICE_ICONS = [
 ] as const;
 export type ServiceIcon = (typeof SERVICE_ICONS)[number];
 
+export interface GeoPoint {
+  lat: number;
+  lng: number;
+}
+
 export interface WebsiteContent {
   hero: { eyebrow: Localized; title: Localized; subtitle: Localized };
   about: { title: Localized; text: Localized };
@@ -44,6 +49,8 @@ export interface WebsiteContent {
   contact: {
     address: Localized;
     mapUrl: string;
+    /** Xaritadagi aniq nuqta — saytda pin shu yerga tushadi. */
+    location: GeoPoint | null;
     workingHours: Localized;
     instagram: string;
     telegram: string;

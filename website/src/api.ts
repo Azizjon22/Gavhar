@@ -92,6 +92,8 @@ export interface SiteData {
     contact: {
       address: Localized;
       mapUrl: string;
+      /** Xaritadagi aniq nuqta (admin qo'yadi). */
+      location: { lat: number; lng: number } | null;
       workingHours: Localized;
       instagram: string;
       telegram: string;

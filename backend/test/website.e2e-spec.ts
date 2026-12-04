@@ -134,6 +134,27 @@ describe('Veb-sayt (e2e)', () => {
     }).expect(400);
   });
 
+  it('xaritadagi nuqta saqlanadi, olib tashlanadi; noto‘g‘ri koordinata rad etiladi', async () => {
+    await saveContent((content) => {
+      content.contact.location = { lat: 41.3111234567, lng: 69.2797 };
+    }).expect(200);
+    let site = (await t.http().get('/api/v1/public/site').expect(200)).body.data;
+    expect(site.content.contact.location).toEqual({ lat: 41.311123, lng: 69.2797 });
+
+    await saveContent((content) => {
+      content.contact.location = { lat: 95, lng: 69 };
+    }).expect(400);
+    await saveContent((content) => {
+      (content.contact as { location: unknown }).location = { lat: '41', lng: 69 };
+    }).expect(400);
+
+    await saveContent((content) => {
+      content.contact.location = null;
+    }).expect(200);
+    site = (await t.http().get('/api/v1/public/site').expect(200)).body.data;
+    expect(site.content.contact.location).toBeNull();
+  });
+
   it('xavfli havola va noto‘g‘ri maydonlar rad etiladi', async () => {
     await saveContent((content) => {
       content.contact.mapUrl = 'javascript:alert(1)';

@@ -440,3 +440,41 @@
 .tree-glow {
   animation: tree-glow 3s ease-in-out infinite;
 }
+
+/* ── To'yxona xaritasi (Leaflet) ───────────────────────────────────────── */
+.hall-pin {
+  background: none;
+  border: 0;
+  filter: drop-shadow(0 8px 10px rgb(6 31 24 / 0.45));
+  transition: transform 0.3s var(--ease-luxe);
+}
+.hall-pin:hover {
+  transform: translateY(-3px);
+}
+.hall-pop .leaflet-popup-content-wrapper {
+  border-radius: 1rem;
+  box-shadow: 0 20px 40px -20px rgb(15 76 58 / 0.6);
+}
+.hall-pop .leaflet-popup-content {
+  margin: 0.85rem 1.1rem;
+  display: grid;
+  gap: 0.3rem;
+  font-family: var(--font-sans);
+  line-height: 1.4;
+}
+.hall-pop-name {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 500;
+  color: var(--color-ink);
+}
+.hall-pop-address {
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+.hall-pop-link {
+  margin-top: 0.2rem;
+  color: var(--color-emerald) !important;
+  font-weight: 700;
+  font-size: 0.85rem;
+}

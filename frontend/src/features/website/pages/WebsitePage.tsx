@@ -27,6 +27,7 @@ import {
 } from '../api/website.api';
 import { ImagesManager } from '../components/ImagesManager';
 import { LeadsPanel } from '../components/LeadsPanel';
+import { LocationPicker } from '../components/LocationPicker';
 import { ServiceIconPicker } from '../components/ServiceIconPicker';
 import { LocalizedField, SectionTitle, TextField, ToggleRow } from '../components/fields';
 
@@ -501,6 +502,10 @@ export function WebsitePage() {
                 placeholder="https://maps.app.goo.gl/…"
                 value={draft.contact.mapUrl}
                 onChange={(value) => patch((c) => void (c.contact.mapUrl = value))}
+              />
+              <LocationPicker
+                value={draft.contact.location}
+                onChange={(value) => patch((c) => void (c.contact.location = value))}
               />
               <LocalizedField
                 label={t('website.contact.hours')}

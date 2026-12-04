@@ -2079,8 +2079,21 @@
       "phonesHint": "Telefon raqamlar sayt va taqdimot uchun bitta joyda:",
       "phonesLink": "Profil → Brend",
       "address": "Manzil",
-      "mapUrl": "Google Maps havolasi",
-      "mapUrlHint": "Google Maps’da to‘yxonani toping → «Ulashish» → havolani nusxalab shu yerga qo‘ying. «Yo‘nalish» tugmasi shu havolani ochadi.",
+      "mapUrl": "Xarita havolasi (Google yoki Yandex)",
+      "mapUrlHint": "Ixtiyoriy. «Yo‘nalish olish» tugmasi shu havolani ochadi: Google yoki Yandex, qisqa havola ham bo‘ladi. Saytdagi pin uchun pastdagi xaritada joyni belgilang.",
+      "location": {
+        "title": "Xaritadagi joy",
+        "hint": "To‘yxona turgan joyga xaritada bir marta bosing: saytda oltin pin aynan shu yerga tushadi. Pinni sichqoncha bilan surib aniqlashtirish mumkin. Qidiruvga manzilni yoki Yandexdan nusxalangan koordinatani (masalan, 41.311, 69.279) yozing.",
+        "searchPlaceholder": "Manzil, mo‘ljal yoki koordinata (41.311, 69.279)",
+        "search": "Qidirish",
+        "myPlace": "Hozir turgan joyim",
+        "clear": "Olib tashlash",
+        "empty": "Nuqta qo‘yilmagan: xaritaga bosing",
+        "notFound": "Bu manzil topilmadi. Yaqin joyni qidirib, xaritaga o‘zingiz bosing.",
+        "clickToPlace": "Xarita o‘sha joyga keldi. Endi to‘yxona ustiga bosing.",
+        "searchFailed": "Qidiruv ishlamadi. Internetni tekshiring.",
+        "geoFailed": "Joylashuvni aniqlab bo‘lmadi. Brauzerga ruxsat bering yoki xaritaga bosing."
+      },
       "hours": "Ish vaqti"
     },
     "seo": {

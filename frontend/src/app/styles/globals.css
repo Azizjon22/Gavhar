@@ -321,3 +321,10 @@
     font-size: clamp(16px, calc(0.42vw + 8.9px), 24px);
   }
 }
+
+/* Admin: sayt uchun to'yxona joyini tanlash xaritasi (Leaflet) pini. */
+.location-picker-pin {
+  background: none;
+  border: 0;
+  filter: drop-shadow(0 6px 8px rgb(6 31 24 / 0.45));
+}

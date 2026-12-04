@@ -154,6 +154,8 @@ const uz = {
     phones: 'Telefon',
     social: 'Ijtimoiy tarmoqlar',
     directions: 'Yo‘nalish olish',
+    openMap: 'Xaritada ochish',
+    mapLoading: 'Xarita yuklanmoqda…',
   },
   footer: {
     rights: 'Barcha huquqlar himoyalangan.',
@@ -320,6 +322,8 @@ const ru: Dict = {
     phones: 'Телефон',
     social: 'Соцсети',
     directions: 'Построить маршрут',
+    openMap: 'Открыть на карте',
+    mapLoading: 'Карта загружается…',
   },
   footer: {
     rights: 'Все права защищены.',
