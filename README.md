@@ -2,6 +2,8 @@
 
 "Gavhar" to'yxonasi va "Gavhar Studio" uchun ichki boshqaruv tizimi: bronlar, moliya, menyu, ombor, foto/video studio, xodimlar.
 
+> **Serverga qo'yuvchi uchun:** nima yangi qo'shilgani va serverda nima qilish kerakligi [IKHTIYOR_UCHUN.md](IKHTIYOR_UCHUN.md) faylida.
+
 ## Talablar
 
 | Vosita         | Versiya |
