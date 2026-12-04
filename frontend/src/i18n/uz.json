@@ -77,7 +77,8 @@
     "finance": "Hisob-kitob",
     "warehouse": "Ombor",
     "shopping": "Bozorlik",
-    "workers": "Ishchilar"
+    "workers": "Ishchilar",
+    "website": "Veb-sayt"
   },
   "auth": {
     "login": {
@@ -325,7 +326,8 @@
       "staff": "Xodimlar",
       "settings": "Sozlamalar",
       "notifications": "Bildirishnomalar",
-      "shopping": "Bozorlik"
+      "shopping": "Bozorlik",
+      "website": "Veb-sayt"
     },
     "actions": {
       "read": "Ko‘rish",
@@ -1974,6 +1976,160 @@
         "title": "Kirib bo‘lmadi",
         "text": "Telegram ma’lumotlari tasdiqlanmadi. Botdagi tugmani qayta bosing yoki parol bilan kiring."
       }
+    }
+  },
+  "website": {
+    "title": "Veb-sayt",
+    "description": "gavhar.uz — mijozlar ko‘radigan sayt. Rasmlar, matnlar, bo‘limlar va kelgan so‘rovlar shu yerda boshqariladi.",
+    "open": "Saytni ochish",
+    "saved": "Sayt yangilandi",
+    "unsaved": "Saqlanmagan o‘zgarishlar bor",
+    "reset": "Bekor qilish",
+    "tabs": {
+      "hero": "Bosh ekran",
+      "sections": "Bo‘limlar",
+      "contact": "Aloqa",
+      "seo": "Google (SEO)",
+      "leads": "So‘rovlar"
+    },
+    "hero": {
+      "imagesTitle": "Bosh ekran rasmlari",
+      "imagesHint": "Saytni ochganda birinchi ko‘rinadigan katta rasmlar — navbatma-navbat almashadi. Eng yaxshi zal suratini birinchi qo‘ying (gorizontal, keng).",
+      "textTitle": "Bosh ekran matni",
+      "eyebrow": "Ustki yozuv",
+      "heading": "Sarlavha",
+      "subtitle": "Qisqa tavsif"
+    },
+    "images": {
+      "add": "Rasm qo‘shish",
+      "uploading": "Yuklanmoqda… ({{count}})",
+      "first": "Birinchi",
+      "moveLeft": "Oldinga",
+      "moveRight": "Orqaga",
+      "remove": "O‘chirish",
+      "hint": "{{count}} / {{max}} ta rasm. JPEG, PNG, WebP — 10 MB gacha.",
+      "limit": "Bu bo‘limga ko‘pi bilan {{max}} ta rasm qo‘yiladi"
+    },
+    "sections": {
+      "title": "Saytda nimalar ko‘rinsin",
+      "hint": "O‘chirilgan bo‘lim saytdan butunlay yashiriladi.",
+      "packages": "Menyu paketlari",
+      "packagesHint": "«Menyu» bo‘limidagi faol paketlar va ularning tarkibi.",
+      "prices": "Narxlarni ko‘rsatish",
+      "pricesHint": "O‘chiq bo‘lsa, narx o‘rniga «Narxni bilish uchun qo‘ng‘iroq qiling» yoziladi.",
+      "gallery": "Galereya",
+      "galleryHint": "«Galereya» bo‘limidagi rasm va videolar.",
+      "booking": "Bron so‘rovi formasi",
+      "bookingHint": "Mijoz ism, telefon va sanani qoldiradi — so‘rov shu yerga va Telegram botga keladi.",
+      "map": "Xarita",
+      "mapHint": "Aloqa bo‘limida manzil bo‘yicha Google xarita.",
+      "halls": "Zallar",
+      "hallsHint": "«Zallar» bo‘limidagi faol zallar: rasm, sig‘im va tavsif.",
+      "calendar": "Bo‘sh sanalar kalendari",
+      "calendarHint": "Qaysi kunlar band ekani ko‘rinadi (faqat sana — mijoz ismi chiqmaydi).",
+      "testimonials": "Mijozlar fikri",
+      "testimonialsHint": "Siz kiritgan haqiqiy fikrlar. Bo‘sh bo‘lsa bo‘lim chiqmaydi.",
+      "faq": "Savol-javob",
+      "faqHint": "Ko‘p beriladigan savollar va javoblar."
+    },
+    "albums": {
+      "title": "Saytdagi albomlar",
+      "hint": "Qaysi albomlar saytda ko‘rinsin. Hammasi belgilangan bo‘lsa, keyin qo‘shilgan albomlar ham avtomatik chiqadi.",
+      "empty": "Hali albom yo‘q. Rasmlarni yuklang:",
+      "count": "{{count}} ta rasm/video"
+    },
+    "about": {
+      "title": "«Biz haqimizda» bo‘limi",
+      "heading": "Sarlavha",
+      "text": "Matn",
+      "images": "Bo‘lim rasmlari (2–3 ta yetarli)"
+    },
+    "stats": {
+      "title": "Raqamlar",
+      "hint": "Saytda katta qilib ko‘rsatiladigan qisqa raqamlar — masalan, «500+ mehmon sig‘imi».",
+      "value": "Raqam",
+      "label": "Izoh",
+      "add": "Raqam qo‘shish"
+    },
+    "features": {
+      "title": "Xizmatlar",
+      "hint": "To‘yxona nimalarni taklif qiladi — saytda ikonkali kartochkalar bo‘lib chiqadi.",
+      "item": "Xizmat {{number}}",
+      "heading": "Sarlavha",
+      "text": "Qisqa izoh",
+      "add": "Xizmat qo‘shish",
+      "icon": "Ikonka",
+      "icons": {
+        "hall": "Zal",
+        "dish": "Taomlar",
+        "camera": "Foto/video",
+        "music": "Musiqa",
+        "light": "Yorug‘lik",
+        "flower": "Gul bezagi",
+        "car": "Mashina",
+        "cake": "To‘y torti",
+        "mic": "Boshlovchi",
+        "ring": "Nikoh",
+        "parking": "Avtoturargoh",
+        "star": "Boshqa"
+      }
+    },
+    "contact": {
+      "title": "Aloqa ma’lumotlari",
+      "phonesHint": "Telefon raqamlar sayt va taqdimot uchun bitta joyda:",
+      "phonesLink": "Profil → Brend",
+      "address": "Manzil",
+      "mapUrl": "Google Maps havolasi",
+      "mapUrlHint": "Google Maps’da to‘yxonani toping → «Ulashish» → havolani nusxalab shu yerga qo‘ying. «Yo‘nalish» tugmasi shu havolani ochadi.",
+      "hours": "Ish vaqti"
+    },
+    "seo": {
+      "title": "Google’da qanday ko‘rinadi",
+      "hint": "Bu matnlar Google qidiruv natijasida va sayt Telegram/Instagram’da ulashilganda chiqadi.",
+      "pageTitle": "Sarlavha",
+      "pageTitleHint": "60 belgigacha bo‘lsa yaxshi — to‘yxona nomi va shahar bo‘lsin.",
+      "pageDescription": "Tavsif",
+      "pageDescriptionHint": "150–160 belgi: nima taklif qilasiz va nega sizni tanlash kerak.",
+      "preview": "Google’dagi ko‘rinishi (taxminan)"
+    },
+    "leads": {
+      "all": "Hammasi",
+      "status": {
+        "NEW": "Yangi",
+        "CONTACTED": "Bog‘lanildi",
+        "CLOSED": "Yopildi"
+      },
+      "statusLabel": "Holati",
+      "received": "Kelgan: {{date}}",
+      "date": "Sana",
+      "guests": "Mehmonlar",
+      "guestCount": "{{count}} mehmon",
+      "note": "Izoh",
+      "notePlaceholder": "Izoh: nima kelishildi…",
+      "remove": "So‘rovni o‘chirish",
+      "removeTitle": "So‘rovni o‘chirasizmi?",
+      "removeText": "{{name}} qoldirgan so‘rov butunlay o‘chiriladi.",
+      "removed": "So‘rov o‘chirildi",
+      "saved": "Saqlandi",
+      "empty": "Hali so‘rov yo‘q",
+      "emptyHint": "Mijoz saytdagi formani to‘ldirsa, so‘rov shu yerda va Telegram botda paydo bo‘ladi."
+    },
+    "testimonials": {
+      "title": "Mijozlar fikri",
+      "hint": "Faqat haqiqiy mijozlar fikrini yozing (ruxsati bilan). Ko‘pi bilan 8 ta.",
+      "name": "Ism",
+      "namePlaceholder": "Dilnoza va Jasur",
+      "caption": "Izoh (masalan, «2026-yil, iyun»)",
+      "text": "Fikr matni",
+      "add": "Fikr qo‘shish"
+    },
+    "faq": {
+      "title": "Savol-javob",
+      "hint": "Mijozlar ko‘p so‘raydigan savollar. Ko‘pi bilan 12 ta.",
+      "item": "Savol {{number}}",
+      "question": "Savol",
+      "answer": "Javob",
+      "add": "Savol qo‘shish"
     }
   }
 }

@@ -19,6 +19,22 @@ export const envSchema = z
 
     API_PORT: z.coerce.number().int().min(1).max(65535).default(4100),
     APP_URL: z.string().url(),
+    /**
+     * Mijozlar sayti (gavhar.uz) manzillari, vergul bilan: "https://gavhar.uz,https://www.gavhar.uz".
+     * CORS ularga ham ochiq — sayt boshqa domendan ochiq API'ni (`/public/*`) chaqiradi.
+     */
+    SITE_URLS: z
+      .string()
+      .default('')
+      .refine(
+        (value) =>
+          value
+            .split(',')
+            .map((url) => url.trim())
+            .filter(Boolean)
+            .every((url) => /^https?:\/\/[^\s/]+$/.test(url.replace(/\/+$/, ''))),
+        'SITE_URLS — vergul bilan ajratilgan http(s) manzillar bo‘lsin',
+      ),
     SWAGGER_ENABLED: booleanString('false'),
 
     DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\/.+/, "PostgreSQL URL bo'lishi kerak"),

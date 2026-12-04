@@ -5,5 +5,6 @@ import { HallsService } from './halls.service';
 @Module({
   controllers: [HallsController],
   providers: [HallsService],
+  exports: [HallsService],
 })
 export class HallsModule {}

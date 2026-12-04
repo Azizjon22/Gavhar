@@ -1,6 +1,7 @@
 packages:
   - backend
   - frontend
+  - website
 
 # Faqat shu paketlarga install skriptlarini ishga tushirishga ruxsat.
 allowBuilds:

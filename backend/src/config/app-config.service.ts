@@ -22,6 +22,10 @@ export class AppConfigService {
       isTest: nodeEnv === 'test',
       port: this.get('API_PORT'),
       frontendUrl: this.get('APP_URL').replace(/\/+$/, ''),
+      siteUrls: this.get('SITE_URLS')
+        .split(',')
+        .map((url) => url.trim().replace(/\/+$/, ''))
+        .filter(Boolean),
       timezone: this.get('TZ'),
       logLevel: this.get('LOG_LEVEL'),
       swaggerEnabled: this.get('SWAGGER_ENABLED'),

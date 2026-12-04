@@ -201,6 +201,18 @@ const routes: RouteObject[] = [
                     ],
                   },
                   {
+                    element: <RequirePermission permission="website:read" />,
+                    children: [
+                      {
+                        path: ROUTES.website,
+                        lazy: async () => ({
+                          Component: (await import('@/features/website/pages/WebsitePage'))
+                            .WebsitePage,
+                        }),
+                      },
+                    ],
+                  },
+                  {
                     element: <RequirePermission permission="media:read" />,
                     children: [
                       {

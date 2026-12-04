@@ -6,5 +6,6 @@ import { VideoProcessingService } from './video-processing.service';
 @Module({
   controllers: [GalleryController],
   providers: [GalleryService, VideoProcessingService],
+  exports: [GalleryService],
 })
 export class GalleryModule {}

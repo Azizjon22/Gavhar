@@ -13,6 +13,7 @@ export const ROUTES = {
   gallery: '/gallery',
   showcase: '/showcase',
   showcaseMenu: '/showcase/menu',
+  website: '/website',
   finance: '/finance',
   warehouse: '/warehouse',
   shopping: '/shopping',

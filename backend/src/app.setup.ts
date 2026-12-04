@@ -60,7 +60,11 @@ export function configureApp(app: NestExpressApplication): void {
     // Dev'da telefon bir xil Wi-Fi dagi xususiy IP orqali kiradi. Production'da
     // faqat APP_URL.
     origin: (origin, callback) => {
-      callback(null, isAllowedOrigin(origin, config.app.frontendUrl, config.app.isProduction));
+      const site = origin !== undefined && config.app.siteUrls.includes(origin);
+      callback(
+        null,
+        site || isAllowedOrigin(origin, config.app.frontendUrl, config.app.isProduction),
+      );
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],

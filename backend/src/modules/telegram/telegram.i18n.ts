@@ -140,6 +140,9 @@ const uz = {
   stockTaken: "📦 Ombordan to'yga olindi",
   takenBy: (name: string) => `Oldi: ${name}`,
   stockReturned: (name: string) => `↩️ Bu mahsulotlar omborga qaytarildi (${name}).`,
+  leadTitle: "🌐 Saytdan yangi bron so'rovi",
+  leadDate: (day: string) => `${day} (mo'ljal)`,
+  openLeads: "So'rovlarni ochish",
 };
 
 type BotText = typeof uz;
@@ -221,6 +224,9 @@ const ru: BotText = {
   stockTaken: '📦 Со склада взято на свадьбу',
   takenBy: (name) => `Взял: ${name}`,
   stockReturned: (name) => `↩️ Эти товары возвращены на склад (${name}).`,
+  leadTitle: '🌐 Новая заявка на бронь с сайта',
+  leadDate: (day) => `${day} (желаемая дата)`,
+  openLeads: 'Открыть заявки',
 };
 
 export const BOT_TEXT: Record<Lang, BotText> = { uz, ru };

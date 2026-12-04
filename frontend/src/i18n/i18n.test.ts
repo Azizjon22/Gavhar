@@ -122,6 +122,10 @@ describe('tarjimalar', () => {
       'warehouse.unitName.',
       'workers.position.',
       'workers.positionPlural.',
+      'website.features.icons.',
+      'website.leads.status.',
+      'website.sections.',
+      'website.tabs.',
     ];
     const unused = [...uzKeys].filter(
       (key) => !usedKeys.has(key) && !dynamicFamilies.some((family) => key.startsWith(family)),

@@ -868,3 +868,55 @@ model Dish {
 
   @@map("dishes")
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Veb-sayt (gavhar.uz — mijozlar uchun ochiq sayt)
+// Matnlar va sozlamalar `settings` jadvalida (`website` kaliti); bu yerda — rasmlar va so'rovlar.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Sayt rasmining joyi: bosh ekran (slayd-shou) yoki "Biz haqimizda" bo'limi.
+enum WebsiteImageSlot {
+  HERO
+  ABOUT
+}
+
+model WebsiteImage {
+  id        String           @id @default(uuid()) @db.Uuid
+  slot      WebsiteImageSlot
+  objectKey String           @map("object_key")
+  thumbKey  String           @map("thumb_key")
+  sortOrder Int              @default(0) @map("sort_order")
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([slot, sortOrder])
+  @@map("website_images")
+}
+
+/// Saytdagi "Bron so'rovi" formasi: mijoz qoldirgan aloqa ma'lumoti.
+enum WebsiteLeadStatus {
+  /// Yangi — hali hech kim bog'lanmagan.
+  NEW
+  /// Mijoz bilan bog'lanildi.
+  CONTACTED
+  /// Yopildi (bron qilindi yoki rad etdi).
+  CLOSED
+}
+
+model WebsiteLead {
+  id         String            @id @default(uuid()) @db.Uuid
+  fullName   String            @map("full_name")
+  /// +998XXXXXXXXX
+  phone      String
+  /// Mijoz mo'ljallagan sana (ixtiyoriy).
+  eventDate  DateTime?         @map("event_date") @db.Date
+  guestCount Int?              @map("guest_count")
+  message    String?
+  status     WebsiteLeadStatus @default(NEW)
+  /// Xodimning ichki izohi.
+  note       String?
+  createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([status, createdAt])
+  @@map("website_leads")
+}

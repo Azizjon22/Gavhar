@@ -1186,6 +1186,46 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
+  // ── Saytdan bron so'rovi ────────────────────────────────────────────────
+
+  /** gavhar.uz formasidan yangi so'rov — super adminlarga va sayt ruxsati borlarga. */
+  notifyWebsiteLead(lead: {
+    fullName: string;
+    phone: string;
+    eventDate: string | null;
+    guestCount: number | null;
+    message: string | null;
+  }): Promise<void> {
+    return this.safely("Sayt so'rovi xabari yuborilmadi", async () => {
+      const chats = await this.chats({
+        OR: [
+          { role: { key: SYSTEM_ROLES.SUPER_ADMIN } },
+          { role: this.withPermission('website:read') },
+        ],
+      });
+      const phone = lead.phone.replace(/^(\+998)(\d{2})(\d{3})(\d{2})(\d{2})$/, '$1 $2 $3 $4 $5');
+      await this.toChats(chats, (lang) => {
+        const texts = BOT_TEXT[lang];
+        const [, month = '1', day = '1'] = (lead.eventDate ?? '').split('-');
+        const details = [
+          lead.eventDate ? texts.leadDate(dayText(lang, Number(month), Number(day))) : null,
+          lead.guestCount ? texts.guests(lead.guestCount) : null,
+        ].filter(Boolean);
+        return {
+          text: [
+            texts.leadTitle,
+            '',
+            `👤 ${lead.fullName}`,
+            `📞 ${phone}`,
+            ...(details.length ? [`📅 ${details.join(' · ')}`] : []),
+            ...(lead.message ? [`💬 ${lead.message}`] : []),
+          ].join('\n'),
+          buttons: [this.link('/website?tab=leads', texts.openLeads)],
+        };
+      });
+    });
+  }
+
   // ── Ombordan olinganlar ─────────────────────────────────────────────────
 
   /** Oshpaz to'y uchun ombordan oldi — super adminlarga (narxi bilan). */

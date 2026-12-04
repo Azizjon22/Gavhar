@@ -43,6 +43,7 @@ const RESOURCES = {
   staff: crud('Xodimlar'),
   settings: { read: "Sozlamalar — ko'rish", update: 'Sozlamalar — tahrirlash' },
   notifications: { read: "Bildirishnomalar — ko'rish" },
+  website: { read: "Veb-sayt — ko'rish va so'rovlar", update: 'Veb-sayt — tahrirlash' },
 } as const;
 
 type Resources = typeof RESOURCES;
